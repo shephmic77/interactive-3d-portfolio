@@ -1,7 +1,7 @@
 
 import realmPlanner from './assets/realm-planner.png';
-import realmAldric from './assets/realm-aldric.png';
-import realmAldricCombat from './assets/realm-aldric-combat.png';
+import realmGawain from './assets/realm-gawain.png';
+import realmGawainCombat from './assets/realm-gawain-combat.png';
 
 export type Category = 'Data Science & ML' | 'Software & AI' | 'Hardware' | 'Engineering';
 export type Project = {
@@ -120,10 +120,10 @@ export const projectDetails: Record<string, ProjectDetails> = {
     tabs:{results:'Gameplay & progress'},
     graphics:{
       overview:[
-        {kind:'gallery',title:'Current character art · Aldric',images:[
-          {src:realmAldric,alt:'Aldric, an armored knight carrying a banner while mounted on an antlered stag.',caption:'Idle artwork'},
-          {src:realmAldricCombat,alt:'Aldric and his stag in their combat artwork.',caption:'Combat artwork'},
-        ],note:'December 3, 2026 artwork used by the current game. These show the character’s two art states.'},
+        {kind:'gallery',title:'Current character art · Gawain',images:[
+          {src:realmGawain,alt:'Gawain in moss-covered armor, resting his arm on a wooden shield with an axe over his shoulder.',caption:'Idle artwork'},
+          {src:realmGawainCombat,alt:'Gawain in moss-covered armor holding his wooden shield in front of him.',caption:'Combat artwork'},
+        ],note:'Gawain’s idle and combat artwork from the current game.'},
         {kind:'cards',title:'Your choices between battles',items:[
         {title:'Recruit',text:'Buy a hero from the shop, keep them on the bench, or put them straight onto the board.'},
         {title:'Build',text:'Look for heroes whose house and class traits work together. Give equipment to the units that can use it.'},
