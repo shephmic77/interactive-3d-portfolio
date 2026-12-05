@@ -14,6 +14,7 @@ export type Project = {
 
 
 export type Chart=
+  |{kind:'board';title:string;pieces:{row:number;col:number;label:string;side:'ally'|'enemy'}[];note:string}
   |{kind:'bars';title:string;items:{label:string;value:number;text:string}[];max:number;note?:string}
   |{kind:'prob';title:string;groups:{heading:string;items:{label:string;value:number}[]}[];note?:string}
   |{kind:'gauge';title:string;value:number;max:number;text:string;label:string;sub:string}
@@ -51,6 +52,7 @@ export type ProjectDetails={
   repoNote?:string;
   titles?:Partial<Record<'overview'|'method'|'results'|'limits',string>>;
   tabs?:Partial<Record<'overview'|'method'|'results'|'limits',string>>;
+  graphics?:Partial<Record<'overview'|'method'|'results',Chart[]>>;
   labels?:Partial<Record<'question'|'data'|'method'|'details'|'findings'|'limits'|'learned'|'next'|'files',string>>;
 };
 
@@ -109,6 +111,36 @@ export const projectDetails: Record<string, ProjectDetails> = {
     tools:['Godot 4.7','GDScript','Python 3.10+','Shared JSON content','Seeded simulations'],
     labels:{question:'Design goal',data:'What is in the project',method:'Building and testing',details:'How the systems connect',findings:'Current prototype',limits:'Still in development',files:'Explore the repository'},
     tabs:{results:'Gameplay & progress'},
+    graphics:{
+      overview:[{kind:'cards',title:'Your choices between battles',items:[
+        {title:'Recruit',text:'Buy a hero from the shop, keep them on the bench, or put them straight onto the board.'},
+        {title:'Build',text:'Look for heroes whose house and class traits work together. Give equipment to the units that can use it.'},
+        {title:'Spend or save',text:'Balance a stronger team now against rerolls, experience, and gold for later decisions.'},
+      ]}],
+      method:[{kind:'steps',title:'The development loop',steps:[
+        'Edit heroes, traits, items, or encounters in JSON',
+        'Check rules and balance with simulations',
+        'Play and inspect the battle in Godot',
+        'Record the board, seed, and outcome',
+        'Change one variable and replay',
+      ],note:'The main game and Python prototype use shared content. The standalone Chapel Planner keeps its own drafts.'}],
+      results:[
+        {kind:'board',title:'Planning on an 8 × 8 board',pieces:[
+          {row:1,col:3,label:'Opponent',side:'enemy'},
+          {row:2,col:2,label:'Opponent',side:'enemy'},
+          {row:4,col:2,label:'Frontline',side:'ally'},
+          {row:4,col:4,label:'Frontline',side:'ally'},
+          {row:6,col:3,label:'Support',side:'ally'},
+          {row:7,col:5,label:'Ranged',side:'ally'},
+        ],note:'Illustrative formation. Your units start in the bottom four rows. Move or swap them before a fight to change who meets the opponent first.'},
+        {kind:'steps',title:'Turning a component into a build decision',steps:[
+          'Inspect a component and its possible combinations',
+          'Drag it onto another component',
+          'Read the crafting preview',
+          'Equip the completed item on a hero',
+        ],note:'This illustrates the crafting controls. The effect depends on the actual item and hero you choose.'},
+      ],
+    },
     method:[
       {title:'Define the content',text:'Units, traits, items, and encounters are stored in JSON. The main Godot game and Python prototype read shared content data so balance values can be edited together.'},
       {title:'Build the playable loop',text:'Buy heroes from the shop, place them from the bench, combine items, inspect active synergies, and start the fight. Hover information explains units, shop cards, and equipment.'},
@@ -122,6 +154,9 @@ export const projectDetails: Record<string, ProjectDetails> = {
       {term:'A visible battle',text:'Fights run on an 8×8 board. The prototype exposes unit information, synergy tiers, status effects, and a combat log so the player can inspect what happened.'},
       {term:'Planner drafts',text:'The Chapel Planner saves its own drafted teams. Moving a successful draft into the playable game is a separate development step.'},
       {term:'Two simulation implementations',text:'Python and Godot estimates can differ. The Chapel results shown here come from the recorded Godot planner benchmark.'},
+      {term:'Reading a synergy',text:'The synergy panel shows the effect at each tier, the currently active tier, and which units have that trait. It highlights heroes on the board and bench so you can see what a recruit would add.'},
+      {term:'Reading the next fight',text:'The planning interface includes the upcoming encounter, board, shop, bench, equipment tray, and unit information. These are the tools for deciding whether to change the team before committing to battle.'},
+      {term:'Watching and reviewing',text:'Battle speed can cycle through 1×, 2×, and 4×. The combat log and status indicators help explain who acted and which effects were active.'},
     ],
     chart:{kind:'steps',title:'From recruitment to the next battle',steps:[
       'Recruit heroes and manage gold',
@@ -129,7 +164,7 @@ export const projectDetails: Record<string, ProjectDetails> = {
       'Choose equipment and activate synergies',
       'Watch the automatic battle',
       'Review the outcome and adapt the team',
-    ],note:'The playable prototype is run in Godot. Open godot/project.godot in Godot 4.7 and press F5, keeping the repository folder layout intact.'},
+    ],note:'To play, import game/godot/project.godot in Godot 4.7 and press F5. Keep the full repository folder together.'},
     extra:{kind:'bars',title:'Recorded Chapel draft win rates',max:100,items:[
       {label:'Against original formations',value:77.5,text:'310 / 400 · 77.5%'},
       {label:'Against counter formations',value:64,text:'256 / 400 · 64%'},
@@ -150,15 +185,19 @@ export const projectDetails: Record<string, ProjectDetails> = {
       'Improve the readability of the shop, bench, upcoming threat, and post-fight explanation.',
       'Review support abilities and item interactions across the Godot and Python implementations.',
     ],
+    learned:[
+      'A strong team can win for several reasons at once. Replaying a saved board while changing one formation or item helps isolate which decision affected the matchup.',
+      'A balance number needs context. The opponent, equipment, stars, positions, and seed batch all matter when comparing results.',
+    ],
     files:[
-      {path:'godot/project.godot',text:'Import this project into Godot 4.7 to play the current prototype.'},
-      {path:'data/',text:'Shared units, traits, items, encounter definitions, and tuning values.'},
-      {path:'autobattler/ · scripts/',text:'Python simulation and scripts for combat, run, and equipment analysis.'},
-      {path:'tools/chapel-planner/',text:'Standalone Godot tool for editing Chapel teams and testing saved matchups.'},
-      {path:'godot/tests/ · tests/',text:'Godot test scenes and Python rule checks included in the repository.'},
+      {path:'game/godot/project.godot',text:'Import this project into Godot 4.7 to play the current prototype.'},
+      {path:'game/data/',text:'Shared units, traits, items, encounter definitions, and tuning values.'},
+      {path:'game/autobattler/ · game/scripts/',text:'Python simulation and scripts for combat, run, and equipment analysis.'},
+      {path:'chapel-planner/',text:'Standalone Godot tool for editing Chapel teams and testing saved matchups.'},
+      {path:'game/godot/tests/ · game/tests/',text:'Godot test scenes and Python rule checks included in the repository.'},
       {path:'docs/AutoBattler-Claude-Handoff.txt',text:'Recorded design decisions, Chapel benchmarks, and open development questions.'},
     ],
-    repoNote:'Prototype features and benchmark figures are drawn from the repository documentation. The game remains in development.',
+    repoNote:'The game remains in development. The GitHub repository currently requires access.',
   },
   futwar: {
     kicker:'Under construction · active research',

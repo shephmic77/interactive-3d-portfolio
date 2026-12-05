@@ -72,6 +72,21 @@ function chartView(chart: Chart) {
   figure.className = 'dive-chart';
   figure.append(element('figcaption', chart.title));
   switch (chart.kind) {
+    case 'board': {
+      const board = element('div');
+      board.className = 'dive-board';
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 8; col++) {
+          const unit = chart.pieces.find(piece => piece.row === row && piece.col === col);
+          const cell = element('div', unit?.label);
+          cell.className = 'dive-board-cell' + (unit ? ' ' + unit.side : '');
+          if (row === 4) cell.classList.add('front-row');
+          board.append(cell);
+        }
+      }
+      figure.append(board);
+      break;
+    }
     case 'bars':
       figure.append(bars(chart.items, chart.max));
       break;
@@ -164,15 +179,18 @@ export function openProject(project: Project) {
       section(labels?.question || 'Research question', details.question ? [details.question] : []),
       section(labels?.data || 'Data and scope', details.data),
       section('Tools', details.tools ?? project.tools),
+      ...(details.graphics?.overview ?? []).map(chartView),
     ] },
     { title: details.tabs?.method || 'Method', available: !!(details.method?.length || details.details?.length), render: () => [
       pairs(labels?.method || 'Approach', (details.method ?? []).map(step => ({ label: step.title, value: step.text }))),
       pairs(labels?.details || 'Design choices', (details.details ?? []).map(item => ({ label: item.term, value: item.text }))),
+      ...(details.graphics?.method ?? []).map(chartView),
     ] },
     { title: details.tabs?.results || 'Results', available: true, render: () => [
       section(labels?.findings || details.titles?.results || 'Findings', details.findings),
       chartView(details.chart),
       ...(details.extra ? [chartView(details.extra)] : []),
+      ...(details.graphics?.results ?? []).map(chartView),
     ] },
     { title: details.tabs?.limits || 'Limits & files', available: !!(details.limits?.length || details.learned?.length || details.next?.length || details.files?.length),
       render: () => [
