@@ -50,11 +50,13 @@ export type ProjectDetails={
   credit?:string;
   repoNote?:string;
   titles?:Partial<Record<'overview'|'method'|'results'|'limits',string>>;
+  tabs?:Partial<Record<'overview'|'method'|'results'|'limits',string>>;
   labels?:Partial<Record<'question'|'data'|'method'|'details'|'findings'|'limits'|'learned'|'next'|'files',string>>;
 };
 
 const git = 'https://github.com/shephmic77/';
 export const projects: Project[] = [
+  { id:'game', name:'For the Realm', category:'Software & AI', description:'A medieval fantasy roguelike autobattler. Recruit heroes, combine house synergies and equipment, and test your team through a run toward the Green Chapel.', tools:['Godot 4.7','GDScript','Python','JSON'], link:git+'For-The-Realm', status:'Playable prototype · In development', color:'#98c8de' },
   { id:'shotmake', name:'NBA Shot Make Probability Model', category:'Data Science & ML', description:'Predicts NBA shot make probability and measures how much players score above expectation from the field.', tools:['Python','Gradient boosting','NBA shot logs'], link:git+'nba-shot-make-model', color:'#a7c9f1' },
   { id:'futwar', name:'FutWAR', category:'Data Science & ML', description:'Football Wins Above Replacement: a soccer value metric for player valuation, league strength and tactical analysis, with a public player-explorer prototype.', tools:['Python','Sports analytics','Statistical modeling'], link:git+'FutWAR', status:'In progress', color:'#eb7d56' },
   { id:'lineup', name:'Lineup Impact Explorer', category:'Software & AI', description:'An interactive dashboard for comparing how NBA player combinations score, defend, and rebound.', tools:['Django REST Framework','PostgreSQL','Angular'], link:git+'nba-lineup-explorer', color:'#c0dfed' },
@@ -88,6 +90,76 @@ export const engineeringWorks = [
 
 /** Book pages, keyed by project id. Wording is condensed from each repository's README; numbers are quoted exactly. */
 export const projectDetails: Record<string, ProjectDetails> = {
+  game: {
+    kicker:'Game development · Playable prototype',
+    tagline:'Recruit rival houses. Build a team. Face the Green Chapel.',
+    overview:[
+      'For the Realm is a medieval fantasy roguelike autobattler built in Godot. You recruit heroes from rival houses, arrange them on a board, and combine their traits, equipment, and abilities into a team that can survive a run.',
+      'The battles play out automatically. Your decisions happen around them. Spend gold on a stronger board now, reroll for another copy of a key hero, buy experience, or save for later. Positioning and equipment change what your team can do once the fight starts.',
+      'The project also includes tools for developing the game. A Python simulator tests rules and balance in batches. A separate Godot Chapel Planner lets you edit encounter teams and watch them fight saved player boards.',
+      'Development is ongoing. The current repository contains the playable prototype, shared content data, simulation scripts, art, tests, and design notes.',
+    ],
+    question:'How can recruitment, house synergies, equipment, and positioning create interesting decisions before an automatic battle?',
+    data:[
+      'The playable Godot prototype supports recruitment, a bench, drag-and-drop placement, item crafting, synergies, and live battles with speed controls.',
+      'The current handoff describes six playable houses. Shared JSON files define units, traits, equipment, and encounters.',
+      'The Chapel Planner has five saved encounter drafts, tested against two saved player runs and alternative formations.',
+    ],
+    stats:[{label:'Engine',value:'Godot 4.7'},{label:'Playable houses',value:'6'},{label:'Chapel drafts',value:'5'},{label:'Status',value:'In development'}],
+    tools:['Godot 4.7','GDScript','Python 3.10+','Shared JSON content','Seeded simulations'],
+    labels:{question:'Design goal',data:'What is in the project',method:'Building and testing',details:'How the systems connect',findings:'Current prototype',limits:'Still in development',files:'Explore the repository'},
+    tabs:{results:'Gameplay & progress'},
+    method:[
+      {title:'Define the content',text:'Units, traits, items, and encounters are stored in JSON. The main Godot game and Python prototype read shared content data so balance values can be edited together.'},
+      {title:'Build the playable loop',text:'Buy heroes from the shop, place them from the bench, combine items, inspect active synergies, and start the fight. Hover information explains units, shop cards, and equipment.'},
+      {title:'Simulate the rules',text:'The Python prototype runs combat and full-run simulations. Separate random streams cover shops, events, enemies, and combat so recorded seeds help reproduce a situation.'},
+      {title:'Draft Chapel encounters',text:'The separate Godot planner lets you move units, change stars and equipment, watch a matchup, and test each draft against two saved opponents.'},
+      {title:'Tune one decision at a time',text:'The handoff records seeds, boards, results, and alternatives. Its tuning process changes one variable, replays the fight, and decides whether to keep or revise the change.'},
+    ],
+    details:[
+      {term:'Team building',text:'House and class traits reward combinations of heroes. Equipment and board placement give the same roster different ways to approach a fight.'},
+      {term:'Items and upgrades',text:'Drag components together to craft equipment. Matching copies can upgrade a hero, while gold spent on experience changes the team-building options available during a run.'},
+      {term:'A visible battle',text:'Fights run on an 8×8 board. The prototype exposes unit information, synergy tiers, status effects, and a combat log so the player can inspect what happened.'},
+      {term:'Planner drafts',text:'The Chapel Planner saves its own drafted teams. Moving a successful draft into the playable game is a separate development step.'},
+      {term:'Two simulation implementations',text:'Python and Godot estimates can differ. The Chapel results shown here come from the recorded Godot planner benchmark.'},
+    ],
+    chart:{kind:'steps',title:'From recruitment to the next battle',steps:[
+      'Recruit heroes and manage gold',
+      'Arrange the board and bench',
+      'Choose equipment and activate synergies',
+      'Watch the automatic battle',
+      'Review the outcome and adapt the team',
+    ],note:'The playable prototype is run in Godot. Open godot/project.godot in Godot 4.7 and press F5, keeping the repository folder layout intact.'},
+    extra:{kind:'bars',title:'Recorded Chapel draft win rates',max:100,items:[
+      {label:'Against original formations',value:77.5,text:'310 / 400 · 77.5%'},
+      {label:'Against counter formations',value:64,text:'256 / 400 · 64%'},
+    ],note:'December 4, 2026 handoff. Five Chapel drafts, two saved player runs, and 40 fights per opponent per formation. These are Chapel wins in individual fights. They do not estimate the chance of clearing a whole run.'},
+    findings:[
+      'The repository brings the playable game, content data, analysis scripts, and design history together. Its prototype supports the planning and battle loop while development continues.',
+      'The five Chapel drafts use eight 3-star units and 12 completed items each. The recorded tuning uses equipment, synergies, and positioning to create difficulty.',
+      'Changing the saved opponents to counter formations reduced the Chapel drafts’ overall win rate from 77.5% to 64%. That result shows how much the formation can matter in these particular matchups.',
+    ],
+    limits:[
+      'This is a work-in-progress prototype. Balance, presentation, and parts of the campaign are still being developed.',
+      'Two winning player runs are a narrow benchmark. More board styles and human playtests are needed to judge how the encounters feel across different runs.',
+      'The Chapel Planner is a separate sandbox. Its results and saved teams should be checked against the main game before being applied there.',
+      'Some older prototype guides describe earlier roster and campaign versions. The current handoff records newer decisions and remaining questions.',
+    ],
+    next:[
+      'Test a wider variety of player boards and track campaign clears separately from Chapel clears.',
+      'Improve the readability of the shop, bench, upcoming threat, and post-fight explanation.',
+      'Review support abilities and item interactions across the Godot and Python implementations.',
+    ],
+    files:[
+      {path:'godot/project.godot',text:'Import this project into Godot 4.7 to play the current prototype.'},
+      {path:'data/',text:'Shared units, traits, items, encounter definitions, and tuning values.'},
+      {path:'autobattler/ · scripts/',text:'Python simulation and scripts for combat, run, and equipment analysis.'},
+      {path:'tools/chapel-planner/',text:'Standalone Godot tool for editing Chapel teams and testing saved matchups.'},
+      {path:'godot/tests/ · tests/',text:'Godot test scenes and Python rule checks included in the repository.'},
+      {path:'docs/AutoBattler-Claude-Handoff.txt',text:'Recorded design decisions, Chapel benchmarks, and open development questions.'},
+    ],
+    repoNote:'Prototype features and benchmark figures are drawn from the repository documentation. The game remains in development.',
+  },
   futwar: {
     kicker:'Under construction · active research',
     tagline:'A soccer value metric inspired by baseball’s WAR.',

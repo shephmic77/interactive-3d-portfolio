@@ -1,5 +1,9 @@
 // Plain-language summaries and workflows drawn from the project write-ups.
 export const projectBriefs: Record<string, { summary: string; flow: string[] }> = {
+  game: {
+    summary: 'A medieval fantasy roguelike autobattler. Recruit heroes, combine house synergies and equipment, position your team, and watch it fight through a run toward the Green Chapel.',
+    flow: ['Recruit heroes', 'Build synergies and equipment', 'Position the team', 'Fight and adapt'],
+  },
   shotmake: {
     summary: 'Estimate how likely an NBA shot was to go in, then compare what players scored with what their shots were expected to produce.',
     flow: ['Collect shot logs', 'Describe each shot', 'Train on earlier seasons', 'Test on a later season'],

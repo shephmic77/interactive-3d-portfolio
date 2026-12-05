@@ -696,6 +696,52 @@ function sailfish():Built {
   return swimmer(parts,3.4,.10);
 }
 
+function hammerhead():Built{
+  const slate='#607d8c', ivory='#d8e1d9', dark='#354e61';
+  const skin=countershade(slate,ivory,-.095);
+  const parts:Geo[]=[
+    loft([[1.82,0,0,0],[1.66,.13,.19,0],[1.40,.22,.26,0],
+      [1.06,.30,.32,.005],[.65,.35,.35,.015],[.18,.33,.32,.02],
+      [-.30,.27,.26,.024],[-.72,.20,.19,.029],[-1.10,.13,.125,.035],
+      [-1.43,.076,.075,.04],[-1.64,.053,.053,.048],[-1.76,0,0,.05]],skin,20),
+    sculptFin([[.84,.22,0],[.66,.52,0],[.39,.99,0],[.28,1.02,0],
+      [.24,.75,0],[.18,.48,0],[-.05,.30,0],[-.24,.24,0]], [0,0,1],.065,finPaint(slate)),
+    fin([-.96,.14,0],[-1.12,.35,0],[-1.32,.09,0],slate,.03),
+    fin([-.95,-.11,0],[-1.23,-.29,0],[-1.36,-.07,0],ivory,.025),
+    sculptFin([[-1.57,.08,0],[-1.78,.30,0],[-2.11,.76,0],[-2.39,1.01,0],
+      [-2.28,.65,0],[-2.17,.40,0],[-2.11,.10,0],[-2.24,-.29,0],
+      [-2.39,-.49,0],[-2.11,-.36,0],[-1.89,-.15,0],[-1.61,-.01,0]],
+    [0,0,1],.052,finPaint(dark)),
+  ];
+  // A shallow loft across the head makes a continuous, flattened cephalofoil.
+  const head=loft([[-.94,0,0,0],[-.90,.073,.15,-.04],[-.73,.09,.19,-.025],
+    [-.48,.10,.19,0],[-.24,.115,.18,.025],[0,.12,.17,.035],
+    [.24,.115,.18,.025],[.48,.10,.19,0],[.73,.09,.19,-.025],
+    [.90,.073,.15,-.04],[.94,0,0,0]],
+    (_x,y,_z,f)=>shade(col(y<-.015?ivory:slate),f,.09),14);
+  head.rotateY(Math.PI/2);
+  head.translate(1.54,0,0);
+  parts.push(head);
+  for(const side of [-1,1]){
+    parts.push(
+      blob({s:[.064,.052,.036],p:[1.50,.021,side*.901],top:dark,detail:2}),
+      blob({s:[.039,.035,.022],p:[1.52,.023,side*.928],top:'#111e27',detail:2}),
+      blob({s:[.012,.011,.007],p:[1.536,.037,side*.947],top:'#e7f5f2',detail:1}),
+      sculptFin([[.84,-.10,side*.25],[.49,-.16,side*.54],[-.07,-.29,side*1.03],
+        [-.28,-.32,side*1.11],[-.14,-.23,side*.76],[.14,-.19,side*.36],
+        [.44,-.16,side*.25]], [0,1,0],.055,finPaint(slate)),
+      fin([-.57,-.15,side*.13],[-.98,-.28,side*.44],[-.98,-.09,side*.17],slate,.027),
+      blob({s:[.13,.015,.052],p:[1.42,-.113,side*.12],r:[0,side*.18,0],top:dark,detail:2}),
+    );
+    for(let i=0;i<5;i++){
+      const x=1.04-i*.085;
+      parts.push(blob({s:[.014,.105,.009],p:[x,-.015,side*(.322+i*.006)],
+        r:[0,0,-.16],top:dark,detail:1,jit:.03}));
+    }
+  }
+  return swimmer(parts,3.2,.095);
+}
+
 function oceanSunfish():Built{
   const root=new THREE.Group();
   const silver=col('#cbdce1'), back=col('#677c8e'), finColor=col('#8599a9');
@@ -1674,6 +1720,7 @@ export function buildAquarium(){
   // Sizes approximate adult animals in meters: length for fish, wingspan for the ray, and bell diameter for the jelly.
   const wanted: [keyof typeof names, () => Built, number, ReturnType<typeof orbit>][] = [
     ['futwar', whaleShark, 12, orbit(17,10,.095,1.2)],
+    ['game', hammerhead, 3.1, orbit(26.8,12.2,-.115,.18,{bob:1.25,wobble:.025,clearWreck:true})],
     // The turtle's wider route clears the wreck and both sails.
     ['spotify', turtle, 1.65, orbit(20.8,6.1,.19,1.0,{bob:2.1,wobble:.025,clearWreck:true})],
     ['rag', manatee, 3.6, orbit(17.1,4.0,-.15,.12,{bob:1.25,clearWreck:true})],

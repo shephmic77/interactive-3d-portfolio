@@ -155,27 +155,26 @@ export function openProject(project: Project) {
   quickRead.className = 'dive-brief';
   quickRead.append(element('h3', 'Project summary'), element('p', brief.summary));
   const panels = [
-    { title: 'Overview', available: true, render: () => [
+    { title: details.tabs?.overview || 'Overview', available: true, render: () => [
       quickRead,
       pairs('At a glance', details.stats ?? [], 'dive-stats'),
-      element('h3', 'How it works'),
-      workflow(brief.flow),
+      ...(brief.flow.length ? [element('h3', 'How it works'), workflow(brief.flow)] : []),
       element('h3', 'Project background'),
       ...details.overview.map(text => element('p', text)),
       section(labels?.question || 'Research question', details.question ? [details.question] : []),
       section(labels?.data || 'Data and scope', details.data),
       section('Tools', details.tools ?? project.tools),
     ] },
-    { title: 'Method', available: !!(details.method?.length || details.details?.length), render: () => [
+    { title: details.tabs?.method || 'Method', available: !!(details.method?.length || details.details?.length), render: () => [
       pairs(labels?.method || 'Approach', (details.method ?? []).map(step => ({ label: step.title, value: step.text }))),
       pairs(labels?.details || 'Design choices', (details.details ?? []).map(item => ({ label: item.term, value: item.text }))),
     ] },
-    { title: 'Results', available: true, render: () => [
+    { title: details.tabs?.results || 'Results', available: true, render: () => [
       section(labels?.findings || details.titles?.results || 'Findings', details.findings),
       chartView(details.chart),
       ...(details.extra ? [chartView(details.extra)] : []),
     ] },
-    { title: 'Limits & files', available: !!(details.limits?.length || details.learned?.length || details.next?.length || details.files?.length),
+    { title: details.tabs?.limits || 'Limits & files', available: !!(details.limits?.length || details.learned?.length || details.next?.length || details.files?.length),
       render: () => [
         section(labels?.limits || 'Limitations', details.limits ?? []),
         section(labels?.learned || 'Lessons', details.learned ?? []),
