@@ -72,6 +72,32 @@ function chartView(chart: Chart) {
   figure.className = 'dive-chart';
   figure.append(element('figcaption', chart.title));
   switch (chart.kind) {
+    case 'gallery': {
+      const gallery = element('div');
+      gallery.className = 'dive-art-gallery';
+      for (const item of chart.images) {
+        const card = element('div');
+        const image = element('img');
+        image.src = item.src;
+        image.alt = item.alt;
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        card.append(image, element('p', item.caption));
+        gallery.append(card);
+      }
+      figure.append(gallery);
+      break;
+    }
+    case 'image': {
+      const image = element('img');
+      image.src = chart.src;
+      image.alt = chart.alt;
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.className = 'dive-project-image';
+      figure.append(image);
+      break;
+    }
     case 'board': {
       const board = element('div');
       board.className = 'dive-board';

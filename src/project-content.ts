@@ -1,4 +1,8 @@
 
+import realmPlanner from './assets/realm-planner.png';
+import realmAldric from './assets/realm-aldric.png';
+import realmAldricCombat from './assets/realm-aldric-combat.png';
+
 export type Category = 'Data Science & ML' | 'Software & AI' | 'Hardware' | 'Engineering';
 export type Project = {
   id: string;
@@ -14,6 +18,8 @@ export type Project = {
 
 
 export type Chart=
+  |{kind:'gallery';title:string;images:{src:string;alt:string;caption:string}[];note:string}
+  |{kind:'image';title:string;src:string;alt:string;note:string}
   |{kind:'board';title:string;pieces:{row:number;col:number;label:string;side:'ally'|'enemy'}[];note:string}
   |{kind:'bars';title:string;items:{label:string;value:number;text:string}[];max:number;note?:string}
   |{kind:'prob';title:string;groups:{heading:string;items:{label:string;value:number}[]}[];note?:string}
@@ -100,6 +106,7 @@ export const projectDetails: Record<string, ProjectDetails> = {
       'The battles play out automatically. Your decisions happen around them. Spend gold on a stronger board now, reroll for another copy of a key hero, buy experience, or save for later. Positioning and equipment change what your team can do once the fight starts.',
       'The project also includes tools for developing the game. A Python simulator tests rules and balance in batches. A separate Godot Chapel Planner lets you edit encounter teams and watch them fight saved player boards.',
       'Development is ongoing. The current repository contains the playable prototype, shared content data, simulation scripts, art, tests, and design notes.',
+      'The game has reached a playable prototype stage. Current development notes focus on making established teams face meaningful decisions later in a run, while keeping the Green Chapel as the harder final challenge.',
     ],
     question:'How can recruitment, house synergies, equipment, and positioning create interesting decisions before an automatic battle?',
     data:[
@@ -112,7 +119,12 @@ export const projectDetails: Record<string, ProjectDetails> = {
     labels:{question:'Design goal',data:'What is in the project',method:'Building and testing',details:'How the systems connect',findings:'Current prototype',limits:'Still in development',files:'Explore the repository'},
     tabs:{results:'Gameplay & progress'},
     graphics:{
-      overview:[{kind:'cards',title:'Your choices between battles',items:[
+      overview:[
+        {kind:'gallery',title:'Current character art · Aldric',images:[
+          {src:realmAldric,alt:'Aldric, an armored knight carrying a banner while mounted on an antlered stag.',caption:'Idle artwork'},
+          {src:realmAldricCombat,alt:'Aldric and his stag in their combat artwork.',caption:'Combat artwork'},
+        ],note:'December 3, 2026 artwork used by the current game. These show the character’s two art states.'},
+        {kind:'cards',title:'Your choices between battles',items:[
         {title:'Recruit',text:'Buy a hero from the shop, keep them on the bench, or put them straight onto the board.'},
         {title:'Build',text:'Look for heroes whose house and class traits work together. Give equipment to the units that can use it.'},
         {title:'Spend or save',text:'Balance a stronger team now against rerolls, experience, and gold for later decisions.'},
@@ -125,6 +137,13 @@ export const projectDetails: Record<string, ProjectDetails> = {
         'Change one variable and replay',
       ],note:'The main game and Python prototype use shared content. The standalone Chapel Planner keeps its own drafts.'}],
       results:[
+        {kind:'image',title:'Green Chapel Tactics Table',src:realmPlanner,alt:'Godot Chapel Planner with an eight by eight battle board, matchup controls on the left, and a unit editor on the right.',note:'Planner preview from the project. The upper board edits the Chapel team and the lower board holds a saved opponent. This image shows an earlier draft; the benchmark figures describe the later recorded rerun.'},
+        {kind:'cards',title:'Current progress · December 4, 2026',items:[
+          {title:'Playable now',text:'Recruitment, a bench, placement, crafting, synergies, and automatic battles are available in the Godot prototype.'},
+          {title:'Testing tools in place',text:'The Chapel Planner can edit teams, replay fights, and run batches against saved opponents. The Python simulator supports rule and balance analysis.'},
+          {title:'Encounters under refinement',text:'Five Chapel drafts have recorded matchup tests. Formation changes are being used to examine difficulty and counterplay.'},
+          {title:'Next development priorities',text:'Broader playtests, clearer shop and bench layouts, better explanations after fights, and review of support and item interactions remain open in the current handoff.'},
+        ]},
         {kind:'board',title:'Planning on an 8 × 8 board',pieces:[
           {row:1,col:3,label:'Opponent',side:'enemy'},
           {row:2,col:2,label:'Opponent',side:'enemy'},
@@ -173,6 +192,8 @@ export const projectDetails: Record<string, ProjectDetails> = {
       'The repository brings the playable game, content data, analysis scripts, and design history together. Its prototype supports the planning and battle loop while development continues.',
       'The five Chapel drafts use eight 3-star units and 12 completed items each. The recorded tuning uses equipment, synergies, and positioning to create difficulty.',
       'Changing the saved opponents to counter formations reduced the Chapel drafts’ overall win rate from 77.5% to 64%. That result shows how much the formation can matter in these particular matchups.',
+      'Each Chapel fight emphasizes a different team idea. The current drafts explore control and damage windows for Vossmere, inventions for Calmbrook, durable bruisers for Ursell, class coverage for Elkwood, and sustained healing for Leonhart.',
+      'The latest handoff calls out a balance concern from playtesting. An opening can feel risky when spending greedily, but an established board can become too comfortable later in the campaign. More varied player boards and clearer scouting are part of the next testing work.',
     ],
     limits:[
       'This is a work-in-progress prototype. Balance, presentation, and parts of the campaign are still being developed.',
