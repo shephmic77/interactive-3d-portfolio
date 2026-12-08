@@ -1,0 +1,173 @@
+[
+  {
+    "id": "game",
+    "title": "For the Realm",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=game&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/For-The-Realm",
+    "visuals": 2
+  },
+  {
+    "id": "shotmake",
+    "title": "NBA Shot Make Probability Model",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=shotmake&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/nba-shot-make-model",
+    "visuals": 0
+  },
+  {
+    "id": "futwar",
+    "title": "FutWAR",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=futwar&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/FutWAR",
+    "visuals": 0
+  },
+  {
+    "id": "lineup",
+    "title": "Lineup Impact Explorer",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=lineup&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/nba-lineup-explorer",
+    "visuals": 0
+  },
+  {
+    "id": "allstar",
+    "title": "NBA All-Star Prediction",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=allstar&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/nba-all-star-prediction",
+    "visuals": 0
+  },
+  {
+    "id": "moneyball",
+    "title": "NBA Moneyball",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=moneyball&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/nba-moneyball",
+    "visuals": 0
+  },
+  {
+    "id": "archetypes",
+    "title": "NBA Player Archetypes",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=archetypes&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/nba-player-archetypes",
+    "visuals": 0
+  },
+  {
+    "id": "purchase",
+    "title": "Online Purchase Prediction",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=purchase&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/online-purchase-prediction",
+    "visuals": 0
+  },
+  {
+    "id": "letterboxd",
+    "title": "Letterboxd Analyzer",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=letterboxd&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/letterboxd-analyzer",
+    "visuals": 0
+  },
+  {
+    "id": "kaggle",
+    "title": "DS 310 Kaggle Regression",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=kaggle&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/DS-310-Project-1",
+    "visuals": 0
+  },
+  {
+    "id": "ds310project2",
+    "title": "DS 310 Stock Classification",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=ds310project2&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/DS-310-Project-2",
+    "visuals": 0
+  },
+  {
+    "id": "nbawins",
+    "title": "NBA Team Winning Factors",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=nbawins&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/nba-team-winning-factors",
+    "visuals": 0
+  },
+  {
+    "id": "singapore",
+    "title": "Singapore Development Model",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=singapore&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/singapore-development-model",
+    "visuals": 0
+  },
+  {
+    "id": "rag",
+    "title": "Basketball RAG Assistant",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=rag&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/basketball-rag-assistant",
+    "visuals": 0
+  },
+  {
+    "id": "gas",
+    "title": "Geospatial Agentic Services",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=gas&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/GIBD-GAS-Contributions",
+    "visuals": 0
+  },
+  {
+    "id": "spotify",
+    "title": "Spotify Playlist Curator",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=spotify&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/spotify-playlist-curator",
+    "visuals": 0
+  },
+  {
+    "id": "skillissue",
+    "title": "Skill Issue",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=skillissue&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/SkillIssue",
+    "visuals": 0
+  },
+  {
+    "id": "macropad",
+    "title": "Pluto12 Macropad",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=macropad&section=overview",
+    "tabs": 4,
+    "repo": "https://github.com/shephmic77/pluto12-macropad",
+    "visuals": 0
+  },
+  {
+    "id": "engineering",
+    "title": "Engineering Portfolio",
+    "correctTitle": true,
+    "url": "http://127.0.0.1:5174/?project=engineering&section=overview",
+    "tabs": 2,
+    "repo": null,
+    "visuals": 0
+  }
+]

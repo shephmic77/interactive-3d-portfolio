@@ -1,0 +1,35 @@
+{
+  "checkedAt": "2026-12-08T22:46:07.440Z",
+  "projectCount": 19,
+  "results": [
+    {
+      "name": "All 19 original projects remain available with unique IDs",
+      "status": "pass"
+    },
+    {
+      "name": "Project facts, repository links, tools and statuses preserved",
+      "status": "pass"
+    },
+    {
+      "name": "Existing detailed project content preserved",
+      "status": "pass"
+    },
+    {
+      "name": "Existing project summaries and workflows preserved",
+      "status": "pass"
+    },
+    {
+      "name": "Every project has its own animal and complete details",
+      "status": "pass"
+    },
+    {
+      "name": "Sunfish, tuna, hammerhead and sardine project mappings preserved",
+      "status": "pass"
+    },
+    {
+      "name": "Resume is a valid PDF and original download content is unchanged",
+      "status": "pass"
+    }
+  ],
+  "scope": "Content and mapping regression checks. Browser behavior and visual quality are reviewed separately."
+}

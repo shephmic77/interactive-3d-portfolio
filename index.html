@@ -7,7 +7,9 @@
   <title>Project Reef · Michael Shepherd</title>
 </head>
 <body>
+  <a class="skip-link" href="#projects">Skip to projects</a>
   <main id="aquarium" aria-label="Animated 3D reef"></main>
+  <div id="reef-loading" role="status"><span class="loading-mark" aria-hidden="true">◌</span><p>Entering the reef…</p><small>The project directory is ready to explore.</small></div>
   <header>
     <p class="eyebrow">MICHAEL SHEPHERD</p>
     <h1>Project Reef</h1>
@@ -25,11 +27,15 @@
       <span>Projects</span><span id="project-count"></span>
     </button>
   </footer>
+  <button id="settings-button" type="button" aria-haspopup="dialog" aria-label="Reef settings">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7h18M3 17h18"/><circle cx="8" cy="7" r="3" fill="#092637"/><circle cx="16" cy="17" r="3" fill="#092637"/></svg><span>Reef settings</span>
+  </button>
   <dialog id="project-picker" aria-labelledby="picker-title">
     <div class="picker-header">
       <form method="dialog"><button type="submit" aria-label="Close projects" autofocus>Close</button></form>
       <p class="eyebrow">REEF DIRECTORY</p>
       <h2 id="picker-title">Explore projects</h2>
+      <p class="picker-intro">Follow an animal, discover the work.</p>
     </div>
     <ul id="project-list" aria-label="Projects"></ul>
   </dialog>
@@ -46,22 +52,38 @@
       <li><a href="https://www.linkedin.com/in/michael-shepherd7/" target="_blank" rel="noopener noreferrer">LinkedIn</a></li>
     </ul>
   </dialog>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog"><button type="submit" aria-label="Close settings" autofocus>Close</button></form>
+    <p class="eyebrow">MAKE YOURSELF AT HOME</p>
+    <h2 id="settings-title">Reef settings</h2>
+    <div class="settings-row"><label for="calm"><strong>Calm water</strong><span>Pause swimming and environmental motion. Camera controls still work.</span></label><input id="calm" type="checkbox"></div>
+    <p class="settings-note" id="motion-note">Your device’s reduced-motion preference is also respected.</p>
+    <div class="settings-row"><label for="quality"><strong>Visual quality</strong><span>Automatic adapts resolution to keep exploration smooth.</span></label><select id="quality"><option value="auto">Automatic</option><option value="high">High</option><option value="low">Low</option></select></div>
+    <div class="settings-row"><label for="sound"><strong>Underwater sound</strong><span>Quiet, original ambience and soft selection sounds.</span></label><input id="sound" type="checkbox"></div>
+    <label class="volume-label" for="volume">Volume <output id="volume-value">25%</output></label><input id="volume" type="range" min="0" max="100" value="25">
+    <details class="keyboard-guide"><summary>How to explore</summary><p>Drag to orbit. Scroll or pinch to zoom. Select an animal to open its project.</p><p>With the reef focused: <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> orbit, <kbd>+</kbd> / <kbd>−</kbd> zoom, <kbd>J</kbd> / <kbd>K</kbd> select animals, <kbd>Enter</kbd> opens a project, <kbd>Home</kbd> resets and <kbd>P</kbd> opens the directory.</p><p>Every project is also available in the keyboard-accessible Projects directory.</p></details>
+    <p class="directory-mode-link"><a href="?view=projects">Explore without 3D</a></p>
+  </dialog>
   <dialog id="project-dive" aria-labelledby="dive-title">
     <div class="dive-header">
       <form method="dialog"><button type="submit" autofocus>Close</button></form>
       <p class="eyebrow" id="dive-index"></p>
+      <p id="dive-species"></p>
       <h2 id="dive-title"></h2>
       <p id="dive-tagline"></p>
       <p id="dive-status"></p>
     </div>
-    <nav id="dive-nav" aria-label="Project sections"></nav>
-    <div id="dive-content" role="region" aria-label="Project details" tabindex="0"></div>
+    <nav id="dive-nav" role="tablist" aria-label="Project sections"></nav>
+    <div id="dive-content" role="tabpanel" aria-label="Project details" tabindex="0"></div>
     <div class="dive-footer">
       <a id="dive-repo" target="_blank" rel="noopener noreferrer">Open GitHub repository ↗</a>
       <p id="dive-credit"></p>
     </div>
   </dialog>
   <output id="label" hidden></output>
+  <output id="reef-metrics" hidden aria-hidden="true"></output>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
+
+

@@ -1,0 +1,97 @@
+[
+  {
+    "id": "game",
+    "title": "For the Realm",
+    "overflow": false
+  },
+  {
+    "id": "shotmake",
+    "title": "NBA Shot Make Probability Model",
+    "overflow": false
+  },
+  {
+    "id": "futwar",
+    "title": "FutWAR",
+    "overflow": false
+  },
+  {
+    "id": "lineup",
+    "title": "Lineup Impact Explorer",
+    "overflow": false
+  },
+  {
+    "id": "allstar",
+    "title": "NBA All-Star Prediction",
+    "overflow": false
+  },
+  {
+    "id": "moneyball",
+    "title": "NBA Moneyball",
+    "overflow": false
+  },
+  {
+    "id": "archetypes",
+    "title": "NBA Player Archetypes",
+    "overflow": false
+  },
+  {
+    "id": "purchase",
+    "title": "Online Purchase Prediction",
+    "overflow": false
+  },
+  {
+    "id": "letterboxd",
+    "title": "Letterboxd Analyzer",
+    "overflow": false
+  },
+  {
+    "id": "kaggle",
+    "title": "DS 310 Kaggle Regression",
+    "overflow": false
+  },
+  {
+    "id": "ds310project2",
+    "title": "DS 310 Stock Classification",
+    "overflow": false
+  },
+  {
+    "id": "nbawins",
+    "title": "NBA Team Winning Factors",
+    "overflow": false
+  },
+  {
+    "id": "singapore",
+    "title": "Singapore Development Model",
+    "overflow": false
+  },
+  {
+    "id": "rag",
+    "title": "Basketball RAG Assistant",
+    "overflow": false
+  },
+  {
+    "id": "gas",
+    "title": "Geospatial Agentic Services",
+    "overflow": false
+  },
+  {
+    "id": "spotify",
+    "title": "Spotify Playlist Curator",
+    "overflow": false
+  },
+  {
+    "id": "skillissue",
+    "title": "Skill Issue",
+    "overflow": false
+  },
+  {
+    "id": "macropad",
+    "title": "Pluto12 Macropad",
+    "overflow": false
+  },
+  {
+    "id": "engineering",
+    "title": "Engineering Portfolio",
+    "overflow": false
+  }
+]

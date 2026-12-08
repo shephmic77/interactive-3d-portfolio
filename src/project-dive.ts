@@ -1,5 +1,6 @@
 import { projects, projectDetails, type Chart, type Project } from './project-content';
 import { projectBriefs } from './project-briefs';
+import { animalIcon, species } from './reef-species';
 
 export { projects };
 
@@ -7,6 +8,42 @@ const dialog = document.querySelector<HTMLDialogElement>('#project-dive')!;
 const navigation = document.querySelector<HTMLElement>('#dive-nav')!;
 const content = document.querySelector<HTMLElement>('#dive-content')!;
 const repository = document.querySelector<HTMLAnchorElement>('#dive-repo')!;
+let returnFocus: HTMLElement | null = null;
+let suppressClose = false;
+let selectedProject = '';
+let routeOwned = false;
+
+function writeRoute(project: string, section: string, push = false) {
+  const url = new URL(location.href);
+  url.searchParams.set('project', project);
+  url.searchParams.set('section', section);
+  const state = { ...history.state, reefProject: project };
+  if (push) history.pushState(state, '', url); else history.replaceState(state, '', url);
+}
+
+function restoreFocus() {
+  const target = returnFocus?.isConnected ? returnFocus : document.querySelector<HTMLElement>('#projects');
+  target?.focus({ preventScroll: true });
+}
+
+export function closeProjectFromHistory() {
+  if (dialog.open) { suppressClose = true; dialog.close(); }
+}
+
+dialog.addEventListener('close', () => {
+  if (suppressClose) { suppressClose = false; restoreFocus(); return; }
+  if (routeOwned && history.state?.reefProject === selectedProject) history.back();
+  else {
+    const url = new URL(location.href); url.searchParams.delete('project'); url.searchParams.delete('section');
+    history.replaceState(history.state, '', url);
+  }
+  restoreFocus();
+});
+dialog.addEventListener('click', event => {
+  if (event.target !== dialog) return;
+  const bounds = dialog.getBoundingClientRect();
+  if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+});
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
   const node = document.createElement(tag);
@@ -67,7 +104,7 @@ function workflow(steps: string[]) {
   return list;
 }
 
-function chartView(chart: Chart) {
+function chartView(chart: Chart, prominent = false) {
   const figure = element('figure');
   figure.className = 'dive-chart';
   figure.append(element('figcaption', chart.title));
@@ -80,8 +117,9 @@ function chartView(chart: Chart) {
         const image = element('img');
         image.src = item.src;
         image.alt = item.alt;
-        image.loading = 'lazy';
+        image.loading = prominent ? 'eager' : 'lazy';
         image.decoding = 'async';
+        image.width = 320; image.height = 380;
         card.append(image, element('p', item.caption));
         gallery.append(card);
       }
@@ -92,8 +130,9 @@ function chartView(chart: Chart) {
       const image = element('img');
       image.src = chart.src;
       image.alt = chart.alt;
-      image.loading = 'lazy';
+      image.loading = prominent ? 'eager' : 'lazy';
       image.decoding = 'async';
+      image.width = 1152; image.height = 747;
       image.className = 'dive-project-image';
       figure.append(image);
       break;
@@ -177,12 +216,19 @@ function chartView(chart: Chart) {
   return figure;
 }
 
-export function openProject(project: Project) {
+export function openProject(project: Project, options: { fromHistory?: boolean; section?: string; trigger?: HTMLElement } = {}) {
+  const alreadyOpen = dialog.open;
+  if (!alreadyOpen) returnFocus = options.trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  if (!options.fromHistory) routeOwned = !alreadyOpen;
+  else if (!alreadyOpen) routeOwned = false;
+  selectedProject = project.id;
   const details = projectDetails[project.id];
   const brief = projectBriefs[project.id];
   dialog.style.setProperty('--dive-accent', project.color);
   dialog.querySelector('#dive-index')!.textContent =
     `Dive log ${String(projects.indexOf(project) + 1).padStart(2, '0')} · ${project.category}`;
+  const speciesLine = dialog.querySelector('#dive-species')!;
+  speciesLine.replaceChildren(animalIcon(project.id), document.createTextNode(species[project.id]));
   dialog.querySelector('#dive-title')!.textContent = project.name;
   dialog.querySelector('#dive-tagline')!.textContent = details.tagline;
   dialog.querySelector('#dive-status')!.textContent = project.status || details.kicker || '';
@@ -195,9 +241,12 @@ export function openProject(project: Project) {
   const quickRead = element('section');
   quickRead.className = 'dive-brief';
   quickRead.append(element('h3', 'Project summary'), element('p', brief.summary));
+  const mediaEvidence = (details.graphics?.overview ?? []).find(chart => ['image', 'gallery'].includes(chart.kind));
+  const evidence = mediaEvidence ?? details.chart;
   const panels = [
-    { title: details.tabs?.overview || 'Overview', available: true, render: () => [
+    { key: 'overview', title: details.tabs?.overview || 'Overview', available: true, render: () => [
       quickRead,
+      chartView(evidence, true),
       pairs('At a glance', details.stats ?? [], 'dive-stats'),
       ...(brief.flow.length ? [element('h3', 'How it works'), workflow(brief.flow)] : []),
       element('h3', 'Project background'),
@@ -205,20 +254,20 @@ export function openProject(project: Project) {
       section(labels?.question || 'Research question', details.question ? [details.question] : []),
       section(labels?.data || 'Data and scope', details.data),
       section('Tools', details.tools ?? project.tools),
-      ...(details.graphics?.overview ?? []).map(chartView),
+      ...(details.graphics?.overview ?? []).filter(chart => chart !== mediaEvidence).map(chart => chartView(chart)),
     ] },
-    { title: details.tabs?.method || 'Method', available: !!(details.method?.length || details.details?.length), render: () => [
+    { key: 'method', title: details.tabs?.method || 'Method', available: !!(details.method?.length || details.details?.length), render: () => [
       pairs(labels?.method || 'Approach', (details.method ?? []).map(step => ({ label: step.title, value: step.text }))),
       pairs(labels?.details || 'Design choices', (details.details ?? []).map(item => ({ label: item.term, value: item.text }))),
-      ...(details.graphics?.method ?? []).map(chartView),
+      ...(details.graphics?.method ?? []).map(chart => chartView(chart)),
     ] },
-    { title: details.tabs?.results || 'Results', available: true, render: () => [
+    { key: 'results', title: details.tabs?.results || 'Results', available: true, render: () => [
       section(labels?.findings || details.titles?.results || 'Findings', details.findings),
       chartView(details.chart),
       ...(details.extra ? [chartView(details.extra)] : []),
-      ...(details.graphics?.results ?? []).map(chartView),
+      ...(details.graphics?.results ?? []).map(chart => chartView(chart)),
     ] },
-    { title: details.tabs?.limits || 'Limits & files', available: !!(details.limits?.length || details.learned?.length || details.next?.length || details.files?.length),
+    { key: 'limits', title: details.tabs?.limits || 'Limits & files', available: !!(details.limits?.length || details.learned?.length || details.next?.length || details.files?.length),
       render: () => [
         section(labels?.limits || 'Limitations', details.limits ?? []),
         section(labels?.learned || 'Lessons', details.learned ?? []),
@@ -227,18 +276,35 @@ export function openProject(project: Project) {
       ] },
   ];
   navigation.replaceChildren();
-  for (const panel of panels.filter(item => item.available)) {
+  const available = panels.filter(item => item.available);
+  const buttons: HTMLButtonElement[] = [];
+  function activate(index: number, updateRoute = true) {
+    const panel = available[index];
+    for (const [i, button] of buttons.entries()) { button.setAttribute('aria-selected', String(i === index)); button.tabIndex = i === index ? 0 : -1; }
+    content.setAttribute('aria-labelledby', `dive-tab-${panel.key}`);
+    content.replaceChildren(...panel.render()); content.scrollTop = 0;
+    content.dataset.section = panel.key;
+    if (updateRoute) writeRoute(project.id, panel.key);
+  }
+  for (const [index, panel] of available.entries()) {
     const button = element('button', panel.title);
     button.type = 'button';
+    button.id = `dive-tab-${panel.key}`; button.setAttribute('role', 'tab');
     button.setAttribute('aria-controls', 'dive-content');
-    button.addEventListener('click', () => {
-      for (const sibling of navigation.children) sibling.setAttribute('aria-pressed', String(sibling === button));
-      content.setAttribute('aria-label', panel.title);
-      content.replaceChildren(...panel.render());
-      content.scrollTop = 0;
+    button.addEventListener('click', () => activate(index));
+    button.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? available.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + available.length) % available.length;
+      activate(next); buttons[next].focus();
     });
-    navigation.append(button);
+    buttons.push(button); navigation.append(button);
   }
-  navigation.querySelector('button')!.click();
-  dialog.showModal();
+  const initial = Math.max(0, available.findIndex(panel => panel.key === options.section));
+  activate(initial, false);
+  writeRoute(project.id, available[initial].key, !options.fromHistory && !alreadyOpen);
+  if (!alreadyOpen) {
+    dialog.showModal();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !document.querySelector<HTMLInputElement>('#calm')?.checked) dialog.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
 }
