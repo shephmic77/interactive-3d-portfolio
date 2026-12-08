@@ -1,0 +1,51 @@
+/** The same animal names and silhouettes are used by the directory and scene labels. */
+export const species: Record<string, string> = {
+  futwar: 'Whale shark', game: 'Hammerhead shark', spotify: 'Sea turtle', rag: 'Manatee',
+  gas: 'Manta ray', kaggle: 'Jellyfish', ds310project2: 'Sailfish', lineup: 'Ocean sunfish',
+  shotmake: 'Bluefin tuna', purchase: 'Squid', allstar: 'Mahi-mahi', letterboxd: 'Dumbo octopus',
+  skillissue: 'Lionfish', moneyball: 'Butterflyfish', archetypes: 'Cowfish',
+  singapore: 'Napoleon wrasse', nbawins: 'Triggerfish', macropad: 'Clownfish', engineering: 'Sardine school',
+};
+
+/** Restrained skin colours, independent of each project's chart accent. */
+export const speciesColors: Record<string, string> = {
+  futwar: '#8cbdce', game: '#a3c1c6', spotify: '#b3c79a', rag: '#abb7b5',
+  gas: '#9fb9cf', kaggle: '#c7b9db', ds310project2: '#84b5cd', lineup: '#c0d3d8',
+  shotmake: '#91b4cc', purchase: '#c7a697', allstar: '#b8c97e', letterboxd: '#cdaea6',
+  skillissue: '#d2b29d', moneyball: '#d9cd83', archetypes: '#b3c898',
+  singapore: '#79bfb9', nbawins: '#afc3b6', macropad: '#e5ad78', engineering: '#bacfd3',
+};
+
+const fish = 'M8 25Q21 7 43 21L56 12 51 25 56 38 43 29Q21 44 8 25Z';
+const outlines: Record<string, string> = {
+  futwar: 'M4 25Q13 15 35 20L39 10 44 20 51 23 60 12 56 25 60 38 50 29 43 30 33 39 35 30Q14 34 4 25Z',
+  game: 'M8 13L16 13 18 20Q34 18 43 23L59 12 52 25 59 40 43 29 31 31 19 36 23 29 18 28 16 37 8 37 11 25Z',
+  gas: 'M7 12Q18 19 29 17L33 20 37 17Q48 19 59 12L49 35 35 29 33 48 30 29 17 35Z',
+  spotify: 'M19 17Q29 10 42 19L51 15 57 20 53 26 46 25 46 36 38 31 25 34 14 42 11 37 18 29 10 23Z',
+  rag: 'M7 23Q6 11 25 13 41 13 47 24L59 20Q63 27 57 32L45 29Q34 39 21 33L17 42 12 38 13 30Q5 30 7 23Z',
+  kaggle: 'M14 25Q14 5 32 5 50 5 50 25L43 29 41 26 39 45 35 39 36 28 29 28 28 46 24 41 25 27 21 30Z',
+  ds310project2: 'M3 25L20 22 29 5 40 10 44 23 51 25 61 13 56 27 61 39 48 29 29 31 20 27Z',
+  lineup: 'M10 27Q12 9 33 12L39 1 43 17 48 21 47 31 41 36 36 49 30 37Q13 41 10 27Z',
+  shotmake: 'M4 26Q12 15 27 16L31 10 36 18 45 23 51 24 61 11 56 26 61 41 51 28 44 29 35 34 31 41 27 33Q11 35 4 26Z',
+  allstar: 'M7 29L7 18Q22 7 37 14L45 22 52 24 61 17 57 27 61 36 51 30 38 33 23 35 12 33Z',
+  purchase: 'M28 6L41 12 45 24 39 27 44 36 55 40 58 36 58 43 48 45 36 32 38 44 33 49 30 44 31 30 25 43 20 46 16 42 22 38 27 27 21 24Z',
+  letterboxd: 'M20 17L9 10 8 22 18 27Q12 40 20 42L25 36 27 46 32 41 37 46 41 36 48 42 53 35 46 27 56 20 53 9 43 17Q32 8 20 17Z',
+  skillissue: 'M9 26L16 17 20 4 25 14 31 2 35 15 42 6 43 21 56 17 53 27 58 36 42 32 35 44 31 33 20 42 21 31Z',
+  moneyball: 'M7 27L18 23Q21 5 35 8 47 12 43 24L56 17 54 35 43 29Q35 47 22 39L17 30Z',
+  archetypes: 'M10 16L19 17 25 10 24 19 40 19 45 25 56 19 55 34 43 30 18 34 9 29 4 22 10 23Z',
+  singapore: 'M6 25Q11 12 20 13L23 7 33 11 41 20 48 23 58 17 57 34 45 31Q25 43 13 32L6 31Z',
+  nbawins: 'M8 26L22 10 37 10 45 22 57 15 54 27 58 38 43 31 25 40Z',
+  macropad: 'M8 25Q12 15 23 14L29 7 36 15 44 21 55 16 57 34 44 29 35 35 28 40 23 33Q12 34 8 25Z',
+  engineering: 'M4 15L13 9 25 14 30 8 29 20 23 17 12 21ZM25 29L35 23 47 28 53 21 52 35 46 31 35 36ZM4 38L13 33 25 38 29 32 29 45 24 42 13 46Z',
+};
+
+export function animalIcon(id: string) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 64 52');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  path.setAttribute('d', outlines[id] ?? fish);
+  path.setAttribute('fill', 'currentColor');
+  svg.append(path);
+  return svg;
+}

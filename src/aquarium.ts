@@ -2,9 +2,11 @@ import { MarchingCubes } from 'three/addons/objects/MarchingCubes.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import names from './project-names.json';
+import { accelerateTerrain } from './reef-raycast';
+import { polishReefEnvironment, refineSandGeometry, reefStoneColor } from './reef-environment';
 
 /** Procedural reef and animated portfolio creatures for the standalone scene preview. */
-type Creature = { key: string; holder: THREE.Group; visual: THREE.Group; anim: (t: number) => void; move: (t: number) => void; hover: number };
+type Creature = { key: string; species: string; holder: THREE.Group; visual: THREE.Group; anim: (t: number) => void; move: (t: number) => void; hover: number; materials: THREE.MeshPhongMaterial[]; restBounds: THREE.Box3; radius: number };
 type HitTarget = { object: THREE.Object3D; label: string; visual: THREE.Object3D };
 
 // small helpers
@@ -17,7 +19,7 @@ const clamp01=(v:number)=>Math.max(0,Math.min(1,v));
 const smooth=(a:number,b:number,v:number)=>{const t=clamp01((v-a)/(b-a));return t*t*(3-2*t);};
 const mix=(a:THREE.Color,b:THREE.Color,t:number)=>a.clone().lerp(b,t);
 
-/** One material for every animal and rock: flat-shaded, vertex-coloured, matte. Double sided so thin fins need no careful winding. */
+/** Environment fallback. Animals receive individually tuned skins in prepareCreature. */
 const bodyMat=new THREE.MeshLambertMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide});
 
 function finish(g:Geo,colorAt:(x:number,y:number,z:number,face:number)=>THREE.Color){
@@ -109,25 +111,123 @@ const eyes=(x:number,y:number,z:number,r=.06):Geo[]=>[-1,1].flatMap(side=>[
 // creatures. Every builder returns an object facing +x, plus a function that animates it at time t.
 // ---------------------------------------------------------------------------------------------
 interface Built{root:THREE.Group;anim:(t:number)=>void;}
-/** Bend all body and fin vertices in the same space so their roots move together. */
-function swimmer(parts:Geo[], frequency:number, amplitude:number):Built{
-  const root=new THREE.Group();
-  const mesh=piece(parts);
-  root.add(mesh);
-  const positions=mesh.geometry.getAttribute('position');
-  const rest=new Float32Array(positions.array);
+type MotionUniforms=Record<string,{value:number}>;
+/** GPU motion leaves rest geometry immutable. Phong's FLAT_SHADED normals come from the
+ * displaced view position in the fragment shader, preserving moving faceted silhouettes. */
+function deform(mesh:THREE.Mesh,kind:string,declarations:string,vertex:string,
+  uniforms:MotionUniforms,padding:V3,sample:(p:THREE.Vector3,t:number)=>THREE.Vector3){
+  const material=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,
+    side:THREE.DoubleSide,shininess:18,specular:'#355561'});
+  const inject=(shader:{uniforms:Record<string,unknown>;vertexShader:string})=>{
+    Object.assign(shader.uniforms,uniforms);
+    shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>\n${declarations}`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>\n${vertex}`);
+  };
+  material.onBeforeCompile=inject;
+  material.customProgramCacheKey=()=>`reef-${kind}-v2`;
+  material.userData.creatureSkin=true;
+  mesh.material=material;
+  const depth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});
+  depth.onBeforeCompile=inject;depth.customProgramCacheKey=()=>`reef-depth-${kind}-v2`;
+  mesh.customDepthMaterial=depth;
+  mesh.geometry.computeBoundingBox();mesh.geometry.computeBoundingSphere();
+  // Culling, proxies, and route envelopes include the maximum shader displacement.
+  mesh.geometry.boundingBox!.expandByVector(new THREE.Vector3(...padding));
+  mesh.geometry.boundingSphere!.radius+=Math.hypot(...padding);
+  mesh.userData.motion={kind,uniforms,padding,sample};
+  mesh.name=`${kind}-skin`;
+  return (t:number)=>{uniforms.reefTime.value=t;};
+}
+
+/** A stiffer head and an increasing posterior wave. The slow envelope creates recovery
+ * strokes and short glides without switching the animation on and off. */
+function swimmer(parts:Geo[]|Geo, frequency:number, amplitude:number,tailStart=.26):Built{
+  const root=new THREE.Group(),mesh=Array.isArray(parts)?piece(parts):new THREE.Mesh(parts,bodyMat);root.add(mesh);
   mesh.geometry.computeBoundingBox();
   const {min,max}=mesh.geometry.boundingBox!;
-  const length=max.x-min.x;
-  mesh.geometry.boundingSphere!.radius+=amplitude*length;
-  return {root,anim(t){
-    for(let i=0;i<positions.count;i++){
-      const along=(max.x-rest[i*3])/length;
-      const bend=Math.max(0,(along-.24)/.76);
-      positions.setZ(i,rest[i*3+2]+amplitude*length*bend*bend*Math.sin(t*frequency-3*along));
+  const length=max.x-min.x, displacement=amplitude*length;
+  const uniforms={reefTime:{value:0},reefFrequency:{value:frequency},
+    reefAmplitude:{value:displacement},reefHead:{value:max.x},reefLength:{value:length},reefTailStart:{value:tailStart}};
+  const declarations=`uniform float reefTime, reefFrequency, reefAmplitude, reefHead, reefLength, reefTailStart;`;
+  const vertex=`
+    float along = clamp((reefHead - position.x) / reefLength, 0.0, 1.0);
+    float bend = max(0.0, (along - reefTailStart) / (1.0 - reefTailStart));
+    float effort = 0.72 + 0.28 * smoothstep(-0.5, 0.8, sin(reefTime * 0.63));
+    transformed.z += reefAmplitude * bend * bend * effort * sin(reefTime * reefFrequency - 3.0 * along);`;
+  const animate=deform(mesh,'body-wave',declarations,vertex,uniforms,[0,0,displacement],(p,t)=>{
+    const along=clamp01((max.x-p.x)/length),bend=Math.max(0,(along-tailStart)/(1-tailStart));
+    return p.clone().add(new THREE.Vector3(0,0,displacement*bend*bend*(.72+.28*smooth(-.5,.8,Math.sin(t*.63)))*Math.sin(t*frequency-3*along)));
+  });
+  return {root,anim:animate};
+}
+
+/** Flexible ray wings and tall sunfish fins delay their tips behind the attached root. */
+function flexibleFin(group:THREE.Group,axis:'wing'|'tall',phase:number,frequency:number,amplitude:number){
+  const mesh=group.children[0] as THREE.Mesh;
+  const uniforms={reefTime:{value:0},reefPhase:{value:phase},reefFrequency:{value:frequency},reefAmplitude:{value:amplitude}};
+  const vertex=axis==='wing'?`
+    float span = max(0.0, abs(position.z) - 0.30);
+    transformed.y += reefAmplitude * span * span * sin(reefTime * reefFrequency - span * 0.9 + reefPhase);`
+    :`float span = max(0.0, abs(position.y));
+    transformed.z += reefAmplitude * span * span * sin(reefTime * reefFrequency - span * 1.2 + reefPhase);`;
+  const padding:V3=axis==='wing'?[0,amplitude*2.7**2,0]:[0,0,amplitude];
+  const move=deform(mesh,`flex-${axis}`,`uniform float reefTime, reefPhase, reefFrequency, reefAmplitude;`,vertex,uniforms,padding,(p,t)=>{
+    const span=Math.max(0,Math.abs(axis==='wing'?p.z:p.y)-(axis==='wing'?.30:0));
+    const shift=amplitude*span*span*Math.sin(t*frequency-span*(axis==='wing'?.9:1.2)+phase);
+    return p.clone().add(new THREE.Vector3(0,axis==='wing'?shift:0,axis==='tall'?shift:0));
+  });
+  return move;
+}
+
+/** Small steering fins, attached to the operculum, flutter independently of the tail. */
+function steeringFins(fish:Built,at:V3,length:number,color:string,frequency:number,amplitude=.28):Built{
+  const fins=[-1,1].map(side=>flap(fish.root,[sculptFin([
+    [.03,.035,-side*.025],[-length*.30,length*.22,side*length*.33],
+    [-length*.83,length*.12,side*length*.71],[-length,-length*.17,side*length*.64],
+    [-length*.69,-length*.34,side*length*.39],[-length*.13,-length*.15,0]],
+    [0,1,0],length*.05,finPaint(color))],[at[0],at[1],at[2]*side]));
+  fins.forEach((fin,i)=>{fin.name=`pectoral-${i===0?'port':'starboard'}`;});
+  return {root:fish.root,anim(t){fish.anim(t);fins.forEach((fin,i)=>{
+    const side=i*2-1,phase=t*frequency+i*.35;
+    fin.rotation.y=side*(.12+amplitude*Math.sin(phase));
+    fin.rotation.x=side*.10*Math.cos(phase-.4);
+  });}};
+}
+
+const speciesByProject:Record<string,string>={futwar:'Whale shark',game:'Hammerhead shark',spotify:'Sea turtle',
+  rag:'Manatee',gas:'Manta ray',kaggle:'Jellyfish',ds310project2:'Sailfish',lineup:'Ocean sunfish',
+  shotmake:'Bluefin tuna',purchase:'Squid',allstar:'Mahi-mahi',letterboxd:'Dumbo octopus',skillissue:'Lionfish',
+  moneyball:'Longnose butterflyfish',archetypes:'Longhorn cowfish',singapore:'Napoleon wrasse',
+  nbawins:'Clown triggerfish',macropad:'Clownfish',submarine:'Yellow submarine'};
+
+/** Skin response stays restrained: silver fish catch broad cool highlights while the
+ * turtle and manatee remain matte. No identity-changing texture replacement. */
+function prepareCreature(root:THREE.Group,key:string){
+  const materials:THREE.MeshPhongMaterial[]=[];
+  const silver=key==='shotmake'||key==='lineup'||key.startsWith('engineering');
+  const matte=key==='rag'||key==='spotify';
+  const seen=new Map<THREE.Material,THREE.MeshPhongMaterial>();
+  root.traverse(node=>{
+    node.userData.creatureKey=key;node.userData.creature=true;
+    if(!(node instanceof THREE.Mesh))return;
+    const source=node.material as THREE.Material;
+    let skin=seen.get(source);
+    if(!skin){
+      if(source instanceof THREE.MeshPhongMaterial)skin=source;
+      else{
+        skin=new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,
+          transparent:source.transparent,opacity:source.opacity,depthWrite:source.depthWrite});
+      }
+      const role=source.userData.anatomyRole;
+      skin.shininess=role==='glass'?56:role==='carapace'?14:matte?6:silver?38:key==='submarine'?26:17;
+      skin.specular.set(role==='glass'?'#8eb6c6':role==='carapace'?'#3d4b38':matte?'#202a29':silver?'#7598a6':'#3a5e68');
+      skin.userData.creatureSkin=true;skin.userData.baseEmissive='#000000';
+      seen.set(source,skin);materials.push(skin);
     }
-    positions.needsUpdate=true;
-  }};
+    node.material=skin;node.castShadow=true;node.receiveShadow=true;
+    if(!node.name)node.name=`${key}-anatomy`;
+  });
+  return materials;
 }
 /** Pivot groups for flapping fins or flippers; `side` is +1 for the z>0 side. */
 function flap(parent:THREE.Object3D,parts:Geo[],at:V3):THREE.Group{const g=new THREE.Group();g.position.set(...at);g.add(piece(parts));parent.add(g);return g;}
@@ -183,10 +283,25 @@ function countershade(top:string, underside:string, belly:number) {
     shade(mix(pale,back,smooth(belly-.08,belly+.08,y)),face,.075);
 }
 
+/** A narrow opercular crease sampled on the body ellipse, rather than a detached
+ * vertical bar. Each species supplies its actual shoulder cross section. */
+function gillArc(x:number,cy:number,height:number,width:number,side:number,hex:string,sweep=.04,thickness=.008):Geo{
+  const points:THREE.Vector3[]=[];
+  for(let j=0;j<=12;j++){
+    const t=j/12,angle=1.12+1.02*t;
+    const px=x-sweep*Math.sin(Math.PI*t*.7),py=cy+Math.cos(angle)*height,pz=side*Math.sin(angle)*(width+.004);
+    const edge=thickness*Math.sin(Math.PI*t);
+    points.push(new THREE.Vector3(px-edge,py,pz),new THREE.Vector3(px+edge,py,pz));
+  }
+  const triangles:THREE.Vector3[]=[];
+  for(let j=0;j<24;j+=2)triangles.push(points[j],points[j+1],points[j+2],points[j+1],points[j+3],points[j+2]);
+  return finish(new THREE.BufferGeometry().setFromPoints(triangles),()=>col(hex));
+}
+
 function whaleShark():Built {
   const blue='#344e63', ivory='#d6dfd9';
   const profile:Section[]=[
-    [2.13,0,0,-.11],[2.08,.16,.48,-.095],[1.93,.31,.65,-.055],
+    [2.13,0,0,-.11],[2.13,.105,.44,-.11],[2.08,.19,.52,-.095],[1.93,.31,.65,-.055],
     [1.64,.43,.72,-.015],[1.23,.49,.73,0],[.72,.51,.68,.01],
     [.18,.47,.58,.015],[-.39,.39,.47,.02],[-.91,.3,.36,.025],
     [-1.38,.23,.27,.035],[-1.8,.155,.18,.045],[-2.15,.095,.10,.055],
@@ -195,8 +310,8 @@ function whaleShark():Built {
   const paint=countershade(blue,ivory,-.16);
   const details:Geo[]=[
     loft(profile,paint,22),
-    blob({s:[.065,.058,.48],p:[2.055,-.14,0],top:'#142331',detail:3}),
-    blob({s:[.075,.032,.43],p:[2.067,-.192,0],top:ivory,detail:3}),
+    blob({s:[.028,.043,.435],p:[2.145,-.14,0],top:'#142331',detail:3}),
+    blob({s:[.038,.027,.43],p:[2.145,-.188,0],top:ivory,detail:3}),
     ...[-1,1].flatMap(side=>[
       blob({s:[.049,.035,.021],p:[1.94,-.031,side*.642],top:'#101d27',detail:2,jit:.03}),
       blob({s:[.012,.011,.006],p:[1.952,-.018,side*.660],top:'#a6bcc3',detail:1,jit:0}),
@@ -209,6 +324,9 @@ function whaleShark():Built {
   for(const side of [-1,1]){
     details.push(fin([.94,-.19,side*.37],[.05,-.65,side*1.64],[-.43,-.19,side*.30],blue,.11));
     details.push(fin([-.97,-.145,side*.22],[-1.56,-.33,side*.66],[-1.65,-.095,side*.13],blue,.06));
+    // Low lateral keels lead into the strongly attached caudal peduncle.
+    details.push(sculptFin([[-1.75,.07,side*.15],[-2.12,.075,side*.18],[-2.47,.07,side*.065],[-2.12,.035,side*.105]],
+      [0,1,0],.016,finPaint('#476578')));
     for(let i=0;i<5;i++){
       const x=1.48-i*.123;
       const width=x>1.23 ? THREE.MathUtils.lerp(.73,.72,(x-1.23)/.41) : THREE.MathUtils.lerp(.68,.73,(x-.72)/.51);
@@ -243,21 +361,8 @@ function whaleShark():Built {
       }
     }
   }
-  const root=new THREE.Group();
-  const mesh=piece(details);
-  root.add(mesh);
-  const positions=mesh.geometry.getAttribute('position');
-  const rest=new Float32Array(positions.array);
-  mesh.geometry.computeBoundingSphere();
-  mesh.geometry.boundingSphere!.radius+=.5;
-  return {root,anim(t){
-    for(let i=0;i<positions.count;i++){
-      const x=rest[i*3];
-      const bend=Math.max(0,Math.min(1,(.85-x)/4));
-      positions.setZ(i,rest[i*3+2]+bend*bend*.38*Math.sin(t*1.85+x*1.08));
-    }
-    positions.needsUpdate=true;
-  }};
+  // Broad head stays steady; the narrow posterior and crescent tail supply thrust.
+  return swimmer(details,1.85,.074,.35);
 }
 
 function turtle():Built {
@@ -306,13 +411,18 @@ function turtle():Built {
     const tile=Math.abs(u-Math.round(u))<.35&&Math.abs(y*13-row)<.37;
     return shade(y<.12||x<1.16?pale:tile?green:pale,f,.13);
   };
+  const carapace=new THREE.Mesh(merge([shell]),new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide}));
+  carapace.name='turtle-scuted-carapace';
+  carapace.material.userData.anatomyRole='carapace';root.add(carapace);
   root.add(piece([
-    shell,
     loft([[1.96,0,0,.27],[1.90,.105,.156,.28],[1.76,.185,.22,.285],[1.56,.20,.224,.26],
       [1.38,.145,.173,.17],[1.22,.125,.164,.105],[.98,.14,.17,.055],[.82,0,0,.025]],skin,22,.04),
      ...[-1,1].flatMap(side=>[blob({s:[.061,.057,.026],p:[1.69,.333,side*.211],top:'#202821',detail:2}),blob({s:[.018,.014,.009],p:[1.709,.354,side*.234],top:'#e4e4cf',detail:1})]),
     blob({s:[.18,.012,.022],p:[1.78,.215,.189],r:[0,.39,-.075],top:'#505a47',detail:1}),
     blob({s:[.18,.012,.022],p:[1.78,.215,-.189],r:[0,-.39,-.075],top:'#505a47',detail:1}),
+    // Short hooked keratin beak, with a closed jaw seam, follows the head profile.
+    blob({s:[.105,.071,.144],p:[1.899,.246,0],top:'#aeb58a',belly:'#c5c69b',detail:1}),
+    blob({s:[.055,.011,.118],p:[1.958,.216,0],top:'#526248',detail:1,jit:.02}),
     blob({s:[.25,.075,.095],p:[-1.23,-.11,0],top:'#84906b',detail:1}),
   ]));
 
@@ -326,11 +436,15 @@ function turtle():Built {
   };
   const fronts=[-1,1].map(side=>flap(root,[paddle(side,false)],[.59,-.078,side*.51]));
   const backs=[-1,1].map(side=>flap(root,[paddle(side,true)],[-.82,-.095,side*.45]));
+  fronts.forEach((p,i)=>p.name=`turtle-front-flipper-${i}`);
+  backs.forEach((p,i)=>p.name=`turtle-rear-flipper-${i}`);
   return {root,anim(t){
+    const effort=.58+.42*smooth(-.4,.8,Math.sin(t*.49));
     for(let i=0;i<2;i++){
       const side=i*2-1, stroke=Math.sin(t*1.65);
-      fronts[i].rotation.set(side*(-.34+.42*stroke),side*.16*Math.cos(t*1.65),0);
-      backs[i].rotation.x=side*.17*Math.sin(t*1.65+1.2);
+      fronts[i].rotation.set(side*(-.22+.44*stroke*effort),side*.15*Math.cos(t*1.65)*effort,side*.055*Math.sin(t*1.65-.6));
+      backs[i].rotation.x=side*.12*Math.sin(t*1.65+1.2)*effort;
+      backs[i].rotation.y=side*.05*Math.sin(t*.8+.6);
     }
   }};
 }
@@ -339,14 +453,17 @@ function mantaRay():Built{
   const root=new THREE.Group();
   const slate='#3e5277', ivory='#e3e9e5';
   const parts:Geo[]=[
-    loft([[1.16,.055,.40,-.015],[.99,.11,.52,.015],[.62,.185,.60,.01],
-      [.1,.18,.56,0],[-.38,.13,.41,0],[-.78,.07,.21,0],[-1.05,.04,.09,0]],
+    loft([[1.16,.075,.40,-.015],[.99,.16,.52,.015],[.62,.245,.60,.01],
+      [.1,.23,.56,0],[-.38,.16,.41,0],[-.78,.085,.21,0],[-1.05,.04,.09,0]],
       countershade(slate,ivory,-.035),18),
     blob({s:[.064,.047,.36],p:[1.155,-.038,0],top:'#172330',detail:1}),
     ...eyes(.94,.065,.515,.038),
     sculptFin([[-.56,.08,0],[-.81,.30,0],[-1.04,.035,0]],[0,0,1],.035,finPaint(slate)),
   ];
   for(const side of [-1,1]){
+    // Ventral gill slits wrap the thickened central disc, clear of the wing roots.
+    for(let i=0;i<5;i++)parts.push(blob({s:[.055,.009,.11],p:[.69-i*.13,-.198-i*.003,side*.21],
+      r:[0,side*.11,0],top:'#9dadaf',detail:1,jit:0}));
     parts.push(sculptFin([[.96,-.025,side*.33],[1.12,-.035,side*.57],
       [1.39,-.10,side*.62],[1.65,-.18,side*.44],[1.43,-.16,side*.40],
       [1.15,-.08,side*.39]],[0,1,0],.075,
@@ -366,10 +483,12 @@ function mantaRay():Built{
       [-.79,-.036,side*.65],[-.98,-.025,side*.22]], [0,1,0],.105,
       (_x,_y,z,f)=>shade(col(f%4===3?ivory:Math.abs(z)>2?'#2b3d5e':slate),f,.15)),
   ],[0,0,0]));
+  const wingMotion=wings.map((wing,i)=>{wing.name=`manta-wing-${i}`;return flexibleFin(wing,'wing',0,1.4,.105);});
   return {root,anim:(t)=>{
-    const stroke=.31*Math.sin(t*1.4);
+    const stroke=.09*Math.sin(t*1.4);
     wings[0].rotation.x=-stroke;
     wings[1].rotation.x=stroke;
+    wingMotion.forEach(move=>move(t));
     tail.anim(t);
   }};
 }
@@ -377,6 +496,7 @@ function mantaRay():Built{
 function submarine():Built{
   const root=new THREE.Group();
   const yellow='#edbb3d', brass='#a78447', glass='#63a8cf';
+  const ports:Geo[]=[];
   const parts:Geo[]=[
     loft([[1.58,0,0,.03],[1.48,.39,.35,.03],[1.22,.59,.56,.02],
       [.76,.65,.62,0],[.18,.64,.61,0],[-.40,.55,.53,0],[-.92,.39,.39,0],
@@ -390,18 +510,22 @@ function submarine():Built{
   for(const side of [-1,1]){
     for(const [x,z] of [[.68,.591],[-.04,.587]]){
       const radius=x>0?.235:.179;
-      parts.push(finish(new THREE.TorusGeometry(radius,.045,5,12).translate(x,.045,side*z),finPaint(brass)),
-        blob({s:[radius*.89,radius*.89,.075],p:[x,.045,side*z],top:glass,belly:'#3c719e',detail:1}));
+      parts.push(finish(new THREE.TorusGeometry(radius,.045,5,12).translate(x,.045,side*z),finPaint(brass)));
+      ports.push(blob({s:[radius*.89,radius*.89,.075],p:[x,.045,side*z],top:glass,belly:'#3c719e',detail:1}));
     }
     parts.push(fin([-1.07,0,side*.23],[-1.43,.035,side*.68],[-1.56,0,side*.16],'#c76832',.06));
   }
   root.add(piece(parts));
+  const windows=new THREE.Mesh(merge(ports),new THREE.MeshPhongMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide}));
+  windows.name='submarine-porthole-glass';
+  windows.material.userData.anatomyRole='glass';root.add(windows);
   const propeller=flap(root,Array.from({length:3},(_,i)=>
     fin([0,.02,0],[0,.26,.11],[0,.33,-.04],'#a76b35',.035).rotateX(i*Math.PI*2/3)),[-1.56,0,0]);
+  propeller.name='submarine-propeller';
   return {root,anim(t){
-    propeller.rotation.x=t*10;
-    root.rotation.x=.095*Math.sin(t*1.4);
-    root.rotation.z=.045*Math.sin(t*1.1);
+    propeller.rotation.x=t*7;
+    root.rotation.x=.025*Math.sin(t*.7);
+    root.rotation.z=.018*Math.sin(t*.55);
   }};
 }
 
@@ -437,8 +561,9 @@ function mahi():Built{
       [-.07,-.31,side*.43],[.13,-.29,side*.28],[.42,-.20,side*.18]],
       [0,1,0],.033,finPaint('#529c85')));
     parts.push(fin([.38,-.26,side*.11],[-.05,-.50,side*.20],[-.03,-.29,side*.11],'#d2b75e',.022));
+    parts.push(gillArc(.77,.056,.43,.245,side,'#2e7c73',.07,.009));
   }
-  return swimmer(parts,3.2,.15);
+  return swimmer(parts,3.2,.087,.30);
 }
 
 function cowfish():Built{
@@ -462,12 +587,10 @@ function cowfish():Built{
   ];
   for(const side of [-1,1]){
     parts.push(spike([.72,.39,side*.25],[.88,.34,side*.22],.103,.79,pale,6),
-      spike([-.49,-.17,side*.13],[-.86,-.32,side*.27],.079,.44,gold,6),
-      sculptFin([[.40,-.08,side*.38],[.19,.04,side*.50],[-.19,.18,side*.64],
-        [-.23,-.04,side*.57],[-.08,-.19,side*.49],[.26,-.17,side*.38]],
-        [0,1,0],.031,finPaint(pale)));
+      spike([-.49,-.17,side*.13],[-.86,-.32,side*.27],.079,.44,gold,6));
+    parts.push(gillArc(.49,.02,.50,.42,side,'#b18a35',.018,.008));
   }
-  return swimmer(parts,4,.105);
+  return steeringFins(swimmer(parts,4.3,.061,.65),[.40,-.08,.38],.54,pale,6.2,.38);
 }
 
 function lionfish():Built{
@@ -508,7 +631,7 @@ function lionfish():Built{
     parts.push(sculptFin([[.96,.20,side*.20],[1.07,.38,side*.24],[1.19,.54,side*.29],
       [1.21,.39,side*.29],[1.04,.23,side*.25]],[0,0,1],.018,finPaint(amber)));
   }
-  root.add(piece(parts));
+  const body=swimmer(parts,2.3,.035,.61);root.add(body.root);
 
   const fans=[1,-1].map(side=>{
     const rays:V3[]=[[.21,.42,side*.69],[.02,.48,side*.91],[-.23,.45,side*1.13],
@@ -523,13 +646,14 @@ function lionfish():Built{
     const web=sculptFin([[.03,-.035,-side*.07],...scallops], [0,1,0],.041,
       (x,y,z,f)=>shade(col(Math.cos(Math.hypot(x,y,z)*24)>.21?cream:amber),f,.19));
     const ribs=rays.map(([x,y,z])=>spike([0,.016,0],[x,y,z],.014,Math.hypot(x,y,z),cream,5));
-    return flap(root,[web,...ribs],[.35,-.06,side*.25]);
+    const fan=flap(root,[web,...ribs],[.35,-.06,side*.25]);fan.name=`lionfish-pectoral-${side}`;return fan;
   });
   return {root,anim(t){
-    const stroke=.20*Math.sin(t*2.45);
+    const stroke=.14*Math.sin(t*1.8);
     fans[0].rotation.x=-stroke;
     fans[1].rotation.x=stroke;
-    root.rotation.y=.065*Math.sin(t*1.8);
+    fans[0].rotation.y=.10*Math.sin(t*1.8-.6);fans[1].rotation.y=-.10*Math.sin(t*1.8-.6);
+    body.anim(t);
   }};
 }
 
@@ -550,12 +674,12 @@ function triggerfish():Built{
     sculptFin([[.54,.40,0],[.39,.80,0],[.27,.68,0],[.22,.45,0]],
       [0,0,1],.025,finPaint('#605072')),
     ...eyes(.6,.25,.2,.06),
+    ...[-1,1].map(side=>gillArc(.43,0,.55,.27,side,'#182d43',.047,.008)),
     sculptFin([[.38,.36,0],[.09,.64,0],[-.21,.84,0],[-.41,.72,0],[-.61,.41,0],[-.53,.23,0],[-.12,.36,0]],[0,0,1],.032,(_x,y,_z,f)=>shade(col(y>.68?'#a35e98':'#b4c6d7'),f,.14)),
     sculptFin([[.16,-.40,0],[-.23,-.68,0],[-.43,-.76,0],[-.62,-.51,0],[-.73,-.23,0],[-.28,-.31,0]],[0,0,1],.027,(_x,y,_z,f)=>shade(col(y<-.59?'#a35e98':'#b4c6d7'),f,.14)),
-    fin([.25,-.05,.22],[0,-.3,.55],[-.2,-.05,.20],'#a9bac5',.03),fin([.25,-.05,-.22],[0,-.3,-.55],[-.2,-.05,-.20],'#a9bac5',.03),
   ];
   const tail:Geo[]=[sculptFin([[-.73,.055,0],[-1.22,.29,0],[-1.45,.29,0],[-1.49,.12,0],[-1.49,-.13,0],[-1.42,-.28,0],[-1.22,-.27,0],[-.73,-.055,0]],[0,0,1],.04,(x,_y,_z,f)=>shade(col(x<-1.42?'#423353':x>-.97?'#29364e':'#b4a3bc'),f,.15))];
-  return swimmer([...front,...tail],3,.15);
+  return steeringFins(swimmer([...front,...tail],3.6,.067,.59),[.25,-.05,.22],.46,'#b8cad0',5.1,.27);
 }
 
 function butterflyfish():Built{
@@ -570,6 +694,7 @@ function butterflyfish():Built{
       [-.24,.55,.185,0],[-.48,.40,.143,0],[-.69,.205,.098,0],[-.85,.072,.065,0]],
       skin,16,.08),
     ...eyes(.68,.005,.133,.043),
+    ...[-1,1].map(side=>gillArc(.42,0,.46,.191,side,'#b09b35',.04,.007)),
     sculptFin([[.52,.33,0],[.37,.60,0],[.23,.75,0],[.08,.80,0],[-.11,.80,0],
       [-.29,.76,0],[-.51,.68,0],[-.62,.52,0],[-.70,.24,0],[-.36,.34,0]],
       [0,0,1],.037,(x,y,_z,f)=>shade(col(Math.cos(x*47+y*21)>.79?'#dbad2d':yellow),f,.15)),
@@ -580,10 +705,9 @@ function butterflyfish():Built{
       (x,_y,_z,f)=>shade(col(x<-1.12?ink:white),f,.14)),
   ];
   for(const side of [-1,1]){
-    parts.push(fin([.30,-.15,side*.18],[-.04,-.32,side*.34],[-.11,-.13,side*.19],'#e5bf34',.028));
     parts.push(blob({s:[.063,.068,.021],p:[-.58,-.27,side*.094],top:ink,detail:1}));
   }
-  return swimmer(parts,3.4,.14);
+  return steeringFins(swimmer(parts,4.1,.065,.54),[.30,-.15,.18],.37,'#e5bf34',6.5,.27);
 }
 
 function dumbo():Built{
@@ -598,6 +722,11 @@ function dumbo():Built{
       (x,_y,_z,f)=>shade(mix(col(orange),col(cream),smooth(-.65,.77,x)),f,.18),12)
       .rotateZ(Math.PI/2),
     ...eyes(.49,.06,.30,.090),
+    ...Array.from({length:8},(_,i)=>{
+      const a=i*Math.PI/4,b=(i+1)*Math.PI/4;
+      return fin([0,-.36,0],[.43*Math.cos(a),-.56,.43*Math.sin(a)],
+        [.43*Math.cos(b),-.56,.43*Math.sin(b)],'#dd8d53',.038,.06);
+    }),
   ]));
   const ears=[1,-1].map(side=>flap(body,[
     sculptFin([[.18,-.08,-side*.10],[.20,.09,side*.13],
@@ -610,8 +739,8 @@ function dumbo():Built{
       .19+(i%3)*.018,.123,i%2?orange:'#e39859',angle,2.12+.22*(i%3));
   });
   return {root,anim(t){
-    const stroke=.48*Math.sin(t*2.5);
-    ears.forEach((ear,i)=>{ear.rotation.x=(i*2-1)*stroke;});
+    const stroke=.39*Math.sin(t*2.5);
+    ears.forEach((ear,i)=>{ear.rotation.x=(i*2-1)*stroke;ear.rotation.y=(i*2-1)*.10*Math.sin(t*2.5-.5);});
     arms.forEach(move=>move(t*.72));
     body.scale.set(1,1+.065*Math.sin(t*1.5),1);
     body.position.y=.05*Math.sin(t*1.5+1);
@@ -629,23 +758,23 @@ function clownfish():Built{
   const front:Geo[]=[
     loft(profile,paint,16,.048),
     ...eyes(.46,.1,.14,.045),
+    ...[-1,1].map(side=>gillArc(.22,0,.317,.21,side,'#c25e20',.025,.006)),
     blob({s:[.039,.018,.075],p:[.625,-.059,0],top:'#6e3429',detail:1}),
     sculptFin([[.28,.245,0],[.23,.43,0],[.13,.49,0],[.01,.46,0],
       [-.06,.36,0],[-.09,.26,0]],[0,0,1],.032,finColor(.431)),
     sculptFin([[-.14,.23,0],[-.23,.37,0],[-.34,.38,0],[-.43,.28,0],
       [-.46,.15,0]],[0,0,1],.027,finColor(.327)),
-    ...[-1,1].map(side=>sculptFin([[.15,-.11,side*.17],[.05,-.093,side*.28],
-      [-.10,-.15,side*.39],[-.17,-.26,side*.36],[-.09,-.32,side*.28],
-      [.05,-.26,side*.18]],[0,1,0],.03,
-      (_x,y,z,f)=>shade(col(Math.abs(z)>.34||y<-.27?'#282a34':'#ee6c1d'),f,.17))),
   ];
   const tail:Geo[]=[sculptFin([[-.53,.035,0],[-.79,.235,0],[-.94,.255,0],[-1.04,.18,0],[-1.08,0,0],
     [-1.04,-.16,0],[-.94,-.24,0],[-.78,-.21,0],[-.53,-.04,0]],[0,0,1],.027,
     (x,_y,_z,f)=>shade(col(x<-.99||Math.abs(_y)>.207?'#282a34':'#ff7a1a'),f,.10))];
-  return swimmer([...front,...tail],4,.15);
+  return steeringFins(swimmer([...front,...tail],5.1,.078,.42),[.22,-.07,.18],.24,'#ef921d',7.4,.32);
 }
 
+let sardineGeometry:Geo|undefined;
 function sardine():Built{
+  // Each member has independent shader uniforms while immutable vertex data is shared.
+  if(sardineGeometry)return swimmer(sardineGeometry,8.5,.094,.40);
   const front:Geo[]=[
     loft([[.58,0,0,0],[.47,.11,.075,0],[.31,.153,.112,0],[.06,.16,.116,0],[-.19,.134,.095,0],[-.39,.082,.061,0],[-.55,.045,.035,0],[-.61,0,0,0]],(x,y,z,f)=>{
       const silver=col('#c3d7d5'), slate=col('#506b80');
@@ -655,9 +784,11 @@ function sardine():Built{
     },14,.085),...eyes(.4,.04,.081,.039),
     sculptFin([[.09,.12,0],[.02,.24,0],[-.07,.28,0],[-.23,.20,0],[-.37,.075,0]],[0,0,1],.015,finPaint('#668590')),
     ...[-1,1].map(side=>fin([.23,-.05,side*.072],[.02,-.125,side*.17],[-.10,-.055,side*.082],'#99bccb',.013)),
+    ...[-1,1].map(side=>blob({s:[.012,.072,.008],p:[.30,.003,side*.107],r:[0,0,-.22],top:'#506f7f',detail:1,jit:0})),
   ];
-  const tail:Geo[]=[blob({s:[.14,.06,.06],p:[-.62,0,0],top:'#8aaed0',detail:1}),fin([-.59,.01,0],[-.99,.18,0],[-.86,.015,0],'#8aaed0',.02),fin([-.59,-.01,0],[-.98,-.17,0],[-.86,.015,0],'#8aaed0',.02)];
-  return swimmer([...front,...tail],8,.24);
+  const tail:Geo[]=[blob({s:[.12,.037,.036],p:[-.60,0,0],top:'#8aaed0',detail:1}),fin([-.59,.01,0],[-.99,.18,0],[-.86,.015,0],'#8aaed0',.02),fin([-.59,-.01,0],[-.98,-.17,0],[-.86,.015,0],'#8aaed0',.02)];
+  sardineGeometry=merge([...front,...tail]);
+  return swimmer(sardineGeometry,8.5,.094,.40);
 }
 
 function sailfish():Built {
@@ -680,6 +811,7 @@ function sailfish():Built {
     sculptFin([[1.38,-.06,0],[.96,-.02,0],[.69,-.14,0],[.96,-.13,0]],
       [0,0,1],.056,finPaint(silver)),
     ...eyes(.83,.075,.143,.045),
+    ...[-1,1].map(side=>gillArc(.56,0,.232,.19,side,'#506e82',.047,.007)),
     sail,
     sculptFin([[-1.43,.06,0],[-1.64,.37,0],[-2.05,.68,0],
       [-1.85,.30,0],[-1.73,.015,0],[-1.84,-.27,0],[-2.01,-.62,0],
@@ -693,7 +825,7 @@ function sailfish():Built {
     parts.push(fin([.31,-.18,side*.071],[-.16,-.59,side*.18],
       [.18,-.18,side*.103],dark,.015));
   }
-  return swimmer(parts,3.4,.10);
+  return swimmer(parts,3.4,.078,.35);
 }
 
 function hammerhead():Built{
@@ -714,19 +846,22 @@ function hammerhead():Built{
     [0,0,1],.052,finPaint(dark)),
   ];
   // A shallow loft across the head makes a continuous, flattened cephalofoil.
-  const head=loft([[-.94,0,0,0],[-.90,.073,.15,-.04],[-.73,.09,.19,-.025],
+  const head=loft([[-1.055,0,0,0],[-1.015,.073,.15,-.04],[-.82,.09,.20,-.025],
     [-.48,.10,.19,0],[-.24,.115,.18,.025],[0,.12,.17,.035],
-    [.24,.115,.18,.025],[.48,.10,.19,0],[.73,.09,.19,-.025],
-    [.90,.073,.15,-.04],[.94,0,0,0]],
+    [.24,.115,.18,.025],[.48,.10,.19,0],[.82,.09,.20,-.025],
+    [1.015,.073,.15,-.04],[1.055,0,0,0]],
     (_x,y,_z,f)=>shade(col(y<-.015?ivory:slate),f,.09),14);
   head.rotateY(Math.PI/2);
   head.translate(1.54,0,0);
+  const headPosition=head.getAttribute('position');
+  for(let i=0;i<headPosition.count;i++)headPosition.setX(i,headPosition.getX(i)-.12*Math.abs(headPosition.getZ(i))**1.6);
+  head.computeVertexNormals();
   parts.push(head);
   for(const side of [-1,1]){
     parts.push(
-      blob({s:[.064,.052,.036],p:[1.50,.021,side*.901],top:dark,detail:2}),
-      blob({s:[.039,.035,.022],p:[1.52,.023,side*.928],top:'#111e27',detail:2}),
-      blob({s:[.012,.011,.007],p:[1.536,.037,side*.947],top:'#e7f5f2',detail:1}),
+      blob({s:[.060,.048,.033],p:[1.425,.006,side*1.012],top:dark,detail:2}),
+      blob({s:[.037,.033,.021],p:[1.44,.009,side*1.036],top:'#111e27',detail:2}),
+      blob({s:[.011,.010,.006],p:[1.452,.023,side*1.052],top:'#e7f5f2',detail:1}),
       sculptFin([[.84,-.10,side*.25],[.49,-.16,side*.54],[-.07,-.29,side*1.03],
         [-.28,-.32,side*1.11],[-.14,-.23,side*.76],[.14,-.19,side*.36],
         [.44,-.16,side*.25]], [0,1,0],.055,finPaint(slate)),
@@ -735,11 +870,10 @@ function hammerhead():Built{
     );
     for(let i=0;i<5;i++){
       const x=1.04-i*.085;
-      parts.push(blob({s:[.014,.105,.009],p:[x,-.015,side*(.322+i*.006)],
-        r:[0,0,-.16],top:dark,detail:1,jit:.03}));
+      parts.push(gillArc(x,.01,.302+i*.009,.323+i*.006,side,dark,.038,.006));
     }
   }
-  return swimmer(parts,3.2,.095);
+  return swimmer(parts,2.5,.076,.33);
 }
 
 function oceanSunfish():Built{
@@ -768,6 +902,8 @@ function oceanSunfish():Built{
       [-.88,.54,.10,0],[-.94,0,0,0]],skin,22),
     sculptFin(rear,[0,0,1],.11,finSkin),
     blob({s:[.044,.036,.085],p:[1.048,.015,0],top:'#273d4d',detail:2}),
+    blob({s:[.052,.025,.091],p:[1.049,.056,0],top:'#b9cbd1',detail:1,jit:.03}),
+    blob({s:[.049,.023,.088],p:[1.051,-.026,0],top:'#c8d8dd',detail:1,jit:.03}),
   ];
   for(const side of [-1,1]){
     parts.push(
@@ -787,11 +923,16 @@ function oceanSunfish():Built{
     [-.48,.42*side,0],[-.51,.15*side,0],[-.63,-.15*side,0],
   ],[0,0,1],.077,finSkin)],[-.13,.65*side,0]);
   const dorsal=tallFin(1), anal=tallFin(-1);
+  dorsal.name='sunfish-dorsal-fin';anal.name='sunfish-anal-fin';
+  const dorsalFlex=flexibleFin(dorsal,'tall',0,2.25,.22);
+  const analFlex=flexibleFin(anal,'tall',Math.PI,2.25,.22);
   return {root,anim(t){
     const stroke=Math.sin(t*2.25);
-    dorsal.rotation.x=.48*stroke;
-    anal.rotation.x=-.48*stroke;
-    root.rotation.x=.055*Math.sin(t*2.25-.45);
+    // Opposed sculling strokes, with lagging tips, propel a nearly rigid body.
+    dorsal.rotation.x=.34*stroke;
+    anal.rotation.x=-.34*stroke;
+    dorsalFlex(t);analFlex(t);
+    root.rotation.x=.025*Math.sin(t*2.25-.45);
   }};
 }
 
@@ -842,7 +983,9 @@ function bluefinTuna():Built{
         '#b4a866',.014));
     }
   }
-  return swimmer(parts,4.8,.13);
+  for(const side of [-1,1])parts.push(sculptFin([[-1.58,.05,side*.048],[-1.73,.045,side*.12],
+    [-1.90,.03,side*.05],[-1.72,.01,side*.055]],[0,1,0],.012,finBlue));
+  return swimmer(parts,5.4,.087,.47);
 }
 
 function napoleonWrasse():Built{
@@ -865,6 +1008,7 @@ function napoleonWrasse():Built{
     shade(mix(cobalt,teal,.43+.24*Math.cos(x*24-y*19)),f,.16);
   const fish=swimmer([
     body, ...eyes(1.07,.36,.399,.065),
+    ...[-1,1].map(side=>gillArc(.76,.17,.74,.484,side,'#376c7f',.12,.01)),
     blob({s:[.192,.058,.171],p:[1.57,-.26,0],top:'#244961',detail:1}),
     blob({s:[.185,.090,.171],p:[1.59,-.205,0],top:'#6196b4',detail:2}),
     blob({s:[.165,.087,.162],p:[1.61,-.309,0],top:'#78a8b6',detail:2}),
@@ -881,7 +1025,7 @@ function napoleonWrasse():Built{
       [0,0,1],.057,(x,y,_z,f)=>shade(mix(cobalt,teal,.35+.20*Math.cos(Math.atan2(y+.04,-x-1.40)*29)),f,.17)),
     ...[-1,1].map(side=>fin([.61,-.48,side*.17],[.10,-.74,side*.32],
       [.15,-.51,side*.18],'#3f878d',.036)),
-  ],2.3,.092);
+  ],2.3,.074,.36);
   const fins=[-1,1].map(side=>flap(fish.root,[
     sculptFin([[.055,.034,-side*.044],[-.18,.13,side*.12],[-.46,.09,side*.25],
       [-.62,-.04,side*.30],[-.54,-.20,side*.25],[-.33,-.24,side*.16],[-.10,-.12,side*.036]],
@@ -889,7 +1033,7 @@ function napoleonWrasse():Built{
   ],[.61,-.14,side*.426]));
   return {root:fish.root,anim(t){
     fish.anim(t);
-    fins.forEach((fin,i)=>{fin.rotation.y=(i*2-1)*.25*Math.sin(t*2.65+i*.65);});
+    fins.forEach((fin,i)=>{fin.rotation.y=(i*2-1)*(.10+.22*Math.sin(t*2.65+i*.35));fin.rotation.x=(i*2-1)*.07*Math.sin(t*2.65-.6);});
   }};
 }
 
@@ -936,56 +1080,69 @@ function manatee(): Built {
       [-.44,-.49,side*.14],[-.32,-.14,-side*.045],[-.19,.13,-side*.14]],
       [0,0,side],.091,skin),
   ],[.77,-.32,side*.47]));
+  tail.name='manatee-paddle-tail';paddles.forEach((p,i)=>p.name=`manatee-flipper-${i}`);
   return {root,anim(t){
-    tail.rotation.z=.19*Math.sin(t*1.55);
+    const effort=.68+.32*smooth(-.5,.8,Math.sin(t*.38));
+    tail.rotation.z=.21*Math.sin(t*1.55)*effort;
     paddles.forEach((p,i)=>{
-      p.rotation.x=(i*2-1)*.19*Math.sin(t*1.55+.8);
-      p.rotation.z=.16*Math.sin(t*1.55+i*.6);
+      p.rotation.x=(i*2-1)*.12*Math.sin(t*1.55+.8)*effort;
+      p.rotation.z=.11*Math.sin(t*1.55+i*.6)*effort;
     });
   }};
 }
 
-/** One continuous tapered arm, bent by a traveling wave. */
+/** Tapered arms use GPU waves, with a delayed response from root to tip. */
 function arm(parent: THREE.Group, origin: V3, direction: number, length: number, width: number, color: string, phase: number, curl = 0, stroke = 0) {
   const reach=length*4;
-  const sections:Section[]=Array.from({length:13},(_,i)=>{
-    const u=i/12, radius=width*(1-u)**.76;
+  const sections:Section[]=Array.from({length:19},(_,i)=>{
+    const u=i/18;
+    const club=stroke&&length>.5&&u>.76?width*.42*Math.sin(Math.PI*(u-.76)/.24)**2:0;
+    const radius=width*(1-u)**.76+club;
     return [-reach*u,radius,radius,0];
   });
-  const geometry=loft(sections,(x,y,_z,f)=>shade(col(color),f,.13).multiplyScalar(1+.13*y/width+.06*x/reach),8);
+  const geometry=loft(sections,(x,y,_z,f)=>shade(col(color),f,.10).multiplyScalar(1+.12*y/width+.04*x/reach),8);
   geometry.rotateZ(Math.PI/2);
   const mesh=piece([geometry]);
   mesh.position.set(...origin);
   mesh.rotation.y=direction;
+  mesh.name=stroke?(length>.5?'squid-feeding-tentacle':'squid-arm'):curl?'dumbo-webbed-arm':'jelly-trailing-arm';
   parent.add(mesh);
-  const position=mesh.geometry.getAttribute('position');
-  const rest=new Float32Array(position.array);
-  mesh.geometry.boundingSphere!.radius+=reach*(stroke ? .9 : .5);
-  return (t:number)=>{
-    for(let i=0;i<position.count;i++){
-      const u=Math.max(0,-rest[i*3+1]/reach);
-      const wave=.23+.19*Math.sin(t*2.1+phase-u*4);
-      const bend=(curl+.83*Math.sin(t*2.8+phase-u*3.6)*u)*u;
-      const spread=reach*u*u*wave;
-      if(stroke){
-        // The tips respond later than the roots as the squid accelerates.
-        const jet=smooth(-.3,.9,Math.sin(t*2-u*.82));
-        const angle=THREE.MathUtils.lerp(curl,.09,jet);
-        const radius=reach/angle;
-        const edge=radius-rest[i*3];
-        position.setXYZ(i,radius-edge*Math.cos(angle*u),-edge*Math.sin(angle*u),
-          rest[i*3+2]+reach*stroke*u*u*(1-.72*jet)*Math.sin(t*2+phase-u*2.6));
-      }else if(curl){
-        const radius=reach/curl;
-        const edge=radius-rest[i*3];
-        position.setXY(i,radius-edge*Math.cos(bend)+spread*.30,
-          -edge*Math.sin(bend));
-      }else{
-        position.setX(i,rest[i*3]+spread);
-      }
-    }
-    position.needsUpdate=true;
+  const uniforms={reefTime:{value:0},reefReach:{value:reach},reefPhase:{value:phase},reefCurl:{value:curl},reefStroke:{value:stroke}};
+  const declarations=`uniform float reefTime, reefReach, reefPhase, reefCurl, reefStroke;`;
+  const vertex=`
+    float u = clamp(-position.y / reefReach, 0.0, 1.0);
+    float spread = reefReach * u * u * (0.23 + 0.19 * sin(reefTime * 2.1 + reefPhase - u * 4.0));
+    if (reefStroke > 0.0) {
+      float jet = smoothstep(-0.3, 0.9, sin(reefTime * 2.0 - u * 0.82));
+      float angle = mix(reefCurl, 0.09, jet);
+      float radius = reefReach / max(0.06, angle);
+      float edge = radius - position.x;
+      transformed.x = radius - edge * cos(angle * u);
+      transformed.y = -edge * sin(angle * u);
+      transformed.z += reefReach * reefStroke * u * u * (1.0 - 0.72 * jet) * sin(reefTime * 2.0 + reefPhase - u * 2.6);
+    } else if (reefCurl > 0.0) {
+      float bend = (reefCurl + 0.48 * sin(reefTime * 2.0 + reefPhase - u * 3.6) * u) * u;
+      float radius = reefReach / reefCurl;
+      float edge = radius - position.x;
+      transformed.x = radius - edge * cos(bend) + spread * 0.2;
+      transformed.y = -edge * sin(bend);
+    } else { transformed.x += spread; }`;
+  const sample=(p:THREE.Vector3,t:number)=>{
+    const u=clamp01(-p.y/reach),spread=reach*u*u*(.23+.19*Math.sin(t*2.1+phase-u*4)),out=p.clone();
+    if(stroke){
+      const jet=smooth(-.3,.9,Math.sin(t*2-u*.82)),angle=THREE.MathUtils.lerp(curl,.09,jet);
+      const radius=reach/Math.max(.06,angle),edge=radius-p.x;
+      out.set(radius-edge*Math.cos(angle*u),-edge*Math.sin(angle*u),p.z+reach*stroke*u*u*(1-.72*jet)*Math.sin(t*2+phase-u*2.6));
+    }else if(curl){
+      const bend=(curl+.48*Math.sin(t*2+phase-u*3.6)*u)*u,radius=reach/curl,edge=radius-p.x;
+      out.set(radius-edge*Math.cos(bend)+spread*.2,-edge*Math.sin(bend),p.z);
+    }else out.x+=spread;
+    return out;
   };
+  const move=deform(mesh,stroke?'jet-arm':curl?'curled-arm':'drifting-arm',declarations,vertex,uniforms,
+    [reach*(curl?1.1:.45),reach*(curl?.65:.06),reach*stroke],sample);
+  mesh.name=stroke?(length>.5?'squid-feeding-tentacle':'squid-arm'):curl?'dumbo-webbed-arm':'jelly-trailing-arm';
+  return move;
 }
 
 function jelly(): Built {
@@ -995,15 +1152,15 @@ function jelly(): Built {
   const deep=col('#5764aa'), ice=col('#a7e7f4');
   const canopy=loft([[.77,0,0,0],[.69,.35,.35,0],[.49,.65,.65,0],
     [.21,.80,.80,0],[.03,.79,.79,0],[-.055,.69,.69,0]],
-    (x,_y,_z,f)=>shade(mix(deep,ice,smooth(-.12,.69,x)),f,.24),13).rotateZ(Math.PI/2);
+    (x,_y,_z,f)=>shade(mix(deep,ice,smooth(-.12,.69,x)),f,.11),16).rotateZ(Math.PI/2);
   const glass=new THREE.MeshLambertMaterial({
     vertexColors:true, flatShading:true, side:THREE.DoubleSide,
     transparent:true, opacity:.74, depthWrite:false,
   });
-  bell.add(new THREE.Mesh(canopy,glass));
+  const canopyMesh=new THREE.Mesh(canopy,glass);canopyMesh.name='jelly-translucent-bell';bell.name='jelly-pulsing-mantle';bell.add(canopyMesh);
   bell.add(piece([
     finish(new THREE.TorusGeometry(.72,.026,5,26).rotateX(Math.PI/2).translate(0,-.034,0),finPaint('#9ed6eb')),
-    blob({s:[.37,.13,.37],p:[0,.04,0],top:'#9a81c4',belly:'#8c71bb',detail:1}),
+    ...Array.from({length:4},(_,i)=>{const a=i*Math.PI/2;return blob({s:[.19,.09,.16],p:[.16*Math.cos(a),.065,.16*Math.sin(a)],top:'#9a81c4',belly:'#8c71bb',detail:1});}),
   ]));
   const arms = Array.from({length:10},(_,i) => {
     const angle=i*Math.PI/5;
@@ -1030,6 +1187,7 @@ function squid(): Built {
       (_x,y,_z,f)=>shade(col(y<-.18?salmon:coral),f,.22),12).rotateZ(Math.PI/2),
   ]);
   root.add(mantle);
+  mantle.name='squid-contracting-mantle';
   root.add(piece([
     loft([[.19,.28,.30,0],[.02,.35,.39,0],[-.21,.31,.33,0],[-.39,.18,.21,0]],
       finPaint(salmon),12).rotateZ(Math.PI/2),
@@ -1040,6 +1198,7 @@ function squid(): Built {
       [0,.63,-side*.15],[0,.15,-side*.17]],
       [1,0,0],.048,finPaint('#b95354')),
   ],[0,1.23,side*.16]));
+  const finMotion=fins.map((fin,i)=>{fin.name=`squid-mantle-fin-${i}`;return flexibleFin(fin,'tall',i*Math.PI,4.2,.12);});
   const arms=Array.from({length:10},(_,i)=>{
     const angle=i*Math.PI/5;
     const tentacle=i===2||i===7;
@@ -1059,6 +1218,7 @@ function squid(): Built {
       const finStroke=1-.72*jet;
       fin.rotation.x=side*(.19*jet+.33*finStroke*Math.sin(t*4.2));
       fin.rotation.y=side*.15*finStroke*Math.sin(t*4.2-.60);
+      finMotion[i](t);
     });
     arms.forEach(move=>move(t));
   }};
@@ -1119,22 +1279,48 @@ export function buildAquarium(){
       if(i===0)pts.push(a0,c0,d0);else pts.push(a0,c0,b0,b0,c0,d0);
     }
     const sand=col('#ecdfae'),sandDark=col('#d3c797'),water=col('#317d97'),deep=col('#164d70');
-    const mesh=new THREE.Mesh(finish(new THREE.BufferGeometry().setFromPoints(pts),(x,_y,z,f)=>{
+    const floorGeometry=new THREE.BufferGeometry().setFromPoints(pts);
+    refineSandGeometry(floorGeometry);
+    const mesh=new THREE.Mesh(finish(floorGeometry,(x,_y,z,f)=>{
       const d=Math.hypot(x,z),edge=smooth(19,46,d+(hash(f*.37)-.5)*2);
       const near=mix(mix(sand,sandDark,hash(f*1.3)*.5),water,edge);
       return shade(mix(near,deep,smooth(29,95,d)),f,.055,5);
     }),bodyMat);
-    seabed=mesh;
+    seabed=mesh; mesh.name='seabed';
     scene.add(mesh);occluders.push(mesh);
   }
 
   // ---- the island: sand, stacked rocks, a cave, weed, coral
-  const island=new THREE.Group();island.scale.set(3.6, 4.2, 3.2);island.rotation.y=.46;scene.add(island);
+  const island=new THREE.Group();island.name='island';island.scale.set(3.6, 4.2, 3.2);island.rotation.y=.46;scene.add(island);
   {
-    const sandPad=new THREE.CylinderGeometry(5.0,6.4,.9,13,1);
-    const sp=sandPad.getAttribute('position');
-    for(let i=0;i<sp.count;i++){const x=sp.getX(i),z=sp.getZ(i);const k=.9+.2*hash(Math.round(x*3)+Math.round(z*3)*5);sp.setX(i,x*k);sp.setZ(i,z*k);}
-    const pad=new THREE.Mesh(finish(sandPad,(_x,y,_z,f)=>shade(y>0?col('#f1e6b6'):col('#d7cb9a'),f,.12,6)),bodyMat);
+    // An irregular bank grades down into the actual seabed rather than ending at a tall rim.
+    const sandRows:THREE.Vector3[][]=[],sandVertices:THREE.Vector3[]=[];
+    const bankRadii=[0,3.0,4.8,6.25,7.7],bankHeights=[.80,.78,.68,.18,0],bankSegments=32;
+    const bankRay=new THREE.Raycaster();island.updateMatrixWorld(true);
+    bankRadii.forEach((radius,ring)=>{
+      const row:THREE.Vector3[]=[];
+      for(let j=0;j<bankSegments;j++){
+        const angle=j/bankSegments*Math.PI*2;
+        const irregular=1+.035*Math.sin(angle*3+.6)+.024*Math.cos(angle*5);
+        const x=Math.cos(angle)*radius*irregular,z=Math.sin(angle)*radius*irregular;
+        const worldPoint=island.localToWorld(new THREE.Vector3(x,0,z));
+        bankRay.set(new THREE.Vector3(worldPoint.x,30,worldPoint.z),new THREE.Vector3(0,-1,0));
+        const bed=bankRay.intersectObject(seabed,false)[0];
+        const ground=bed?island.worldToLocal(bed.point.clone()).y:0;
+        const height=Math.max(bankHeights[ring],ground+.008);
+        row.push(new THREE.Vector3(x,height-.35,z));
+      }
+      sandRows.push(row);
+    });
+    for(let ring=0;ring<sandRows.length-1;ring++)for(let j=0;j<bankSegments;j++){
+      const next=(j+1)%bankSegments,a=sandRows[ring][j],b=sandRows[ring][next],
+        c=sandRows[ring+1][j],d=sandRows[ring+1][next];
+      if(ring===0)sandVertices.push(a,d,c);else sandVertices.push(a,b,c,b,d,c);
+    }
+    const sandPad=new THREE.BufferGeometry().setFromPoints(sandVertices);
+    refineSandGeometry(sandPad,true);
+    const pad=new THREE.Mesh(finish(sandPad,(_x,y,_z,f)=>shade(
+      mix(col('#d7cb9a'),col('#f1e6b6'),smooth(-.30,.42,y)),f,.035,6)),bodyMat);pad.name='sand-bank';
     pad.position.y=.35;island.add(pad);occluders.push(pad);
 
     const rocks:Geo[]=[];
@@ -1155,8 +1341,8 @@ export function buildAquarium(){
       [-2.47,3.15,-.05,2.26,3.45,2.15],
       [-2.45,5.15,-.32,1.63,1.62,1.67],
       [1.65,3.3,-.24,2.12,3.62,2.26],
-      [1.95,5.95,-.64,1.51,3.02,1.74],
-      [2.29,7.88,-.91,1.05,1.45,1.09],
+      [1.95,5.95,-.64,1.51,2.45,1.74],
+      [2.24,7.85,-.72,.95,1.20,.92],
       [-.13,.98,1.36,2.52,1.16,1.81],
       [-1.45,1.18,2.25,1.9,1.46,1.64],
       [-.87,.85,2.87,1.36,.94,1.28],
@@ -1177,7 +1363,7 @@ export function buildAquarium(){
       [-4.37,2.56,.19,1.33,.72,1.83],
       [-3.32,4.39,.80,.93,1.57,1.05],
       [3.64,3.80,.46,1.19,.68,1.23],
-      [2.80,7.17,-1.61,.82,1.66,.84],
+      [2.80,7.58,-1.61,.76,1.48,.79],
       [1.61,7.61,-.32,.72,.86,.65],
       // A low, offset ridge closes the rear of the cleft.
       [-.55,2.07,-2.87,2.24,1.95,1.16],
@@ -1200,17 +1386,19 @@ export function buildAquarium(){
         const lean=(y-cy)*(.08+.14*Math.sin(cx*2+cz));
         const u=(x-cx-lean)/rx, v=(y-cy)/ry, w=(z-cz)/rz;
         const radius=Math.sqrt(u*u+v*v+w*w);
-        const block=Math.max(Math.abs(u),Math.abs(v),Math.abs(w));
-        const crag=1-(radius*.79+block*.21);
+        // Tilted structural planes vary by mass; the small facets describe the larger slabs.
+        const block=Math.max(Math.abs(u+.12*v),Math.abs(v),Math.abs(w-.09*v));
+        const slab=.32+.10*Math.sin(cx*1.3+cz)**2;
+        const crag=1-(radius*(1-slab)+block*slab);
         const blend=Math.max(0,.20-Math.abs(stone-crag));
         stone=Math.max(stone,crag)+blend*blend/0.8;
       }
       const bedding=y+.18*x-.11*z+.09*Math.sin(z*2+x);
       const fracture=bedding+.20*Math.sin(x*1.6+z*1.3)*Math.cos(y*.83);
-      const ledges=(.026+.020*Math.sin(x*1.7-z*1.8)**2)*Math.sin(13*fracture)
-        +.015*Math.sin(26*fracture+.65);
-      const seams=ledges+.062*Math.sin(4*x-3*z+2*y)
-        +.027*Math.cos(11*x+7*z-5*y)+.016*Math.sin(18*x-13*z+9*y);
+      const ledges=(.018+.010*Math.sin(x*1.7-z*1.8)**2)*Math.sin(6*fracture)
+        +.006*Math.sin(12*fracture+.65);
+      const seams=ledges+.026*Math.sin(4*x-3*z+2*y)
+        +.011*Math.cos(11*x+7*z-5*y)+.005*Math.sin(18*x-13*z+9*y);
       const tunnel=Math.hypot((x+.35-.12*z-.055*y)/(.72+.075*Math.abs(z)),(y-3.12-.08*z)/2.43);
       // Rounded, overlapping ribs rise into the left wall and fall toward the front.
       const lowerRib=1-Math.hypot((x+.72)/1.8,(y-1.42)/1.65,(z-1.8)/2.32);
@@ -1220,7 +1408,8 @@ export function buildAquarium(){
       const frontNotch=Math.hypot((x-2.54)/.78,(y-3.10)/.44,(z-2.51)/.84)-1;
       const cleft=Math.max(tunnel-1,(-z-1.65)*.76);
       const core=Math.min(stone+seams,cleft,frontNotch);
-      const rock=Math.max(core,shoulder);
+      const crownFracture=Math.hypot((x-2.50-.1*(y-7))/.16,(y-7.75)/1.4,(z+.48)/.6)-1;
+      const rock=Math.min(Math.max(core,shoulder),crownFracture);
       surface.field[i+resolution*(j+resolution*k)]=Math.min(rock,(y+.12)*.8);
     }
     surface.update();
@@ -1234,16 +1423,7 @@ export function buildAquarium(){
     surface.geometry.dispose();
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
-    const shadedStone=col('#8d684f'), sunlitStone=col('#e4b98c'), moss=col('#55794b'), ochre=col('#bd8054');
-    rocks.push(finish(geometry,(x,y,z,f)=>{
-      const layers=.45+.21*Math.sin(y*15+x*1.7)+.16*Math.cos(x*4-z*5+y*2);
-      const weathered=mix(shadedStone,sunlitStone,clamp01(layers+.18));
-      const bedding=y+.18*x-.11*z+.09*Math.sin(z*2+x);
-      const mineral=smooth(.68,.98,Math.cos(bedding*4.5))*.33;
-      const weatheredSeam=smooth(.78,.99,Math.cos(bedding*4.5+.55))*.15;
-      const growth=y>1 ? smooth(.17,.73,Math.sin(x*1.8+z*2.4)*Math.sin(y*1.7-z))*.48 : 0;
-      return shade(mix(mix(weathered,ochre,mineral),moss,growth).multiplyScalar(1-weatheredSeam),f,.13,31);
-    }));
+    rocks.push(finish(geometry,reefStoneColor));
     R(2.8,.65,.4,1.0,.6,.9,.9,8);
     R(.3,.5,2.8,.7,.45,.7,.4,9);
     R(3.4,.45,-1.2,.7,.45,.6,.9,10);
@@ -1252,7 +1432,8 @@ export function buildAquarium(){
     R(1.2,.5,-2.7,1.0,.55,.9,.1,13);
     // small stones on the sand
     [[2.6,2.2],[-3.0,2.2],[.8,3.7],[-1.8,3.1],[3.7,1.1],[-3.9,.6]].forEach(([x,z],i)=>R(x,.45,z,.28+.1*hash(i),.18,.26,i,20+i,'#7b94c4','#5c78ab'));
-    const rockMesh=piece(rocks);island.add(rockMesh);occluders.push(rockMesh);
+    const rockMesh=piece(rocks);rockMesh.name='mountain';island.add(rockMesh);occluders.push(rockMesh);
+    accelerateTerrain(rockMesh);
     // Plant the entire outcrop, from the outer walls to the summit.
     island.updateMatrixWorld(true);
     const growthParts:Geo[]=[];
@@ -1356,7 +1537,14 @@ export function buildAquarium(){
           return false;
         }
       }
-      for(const part of parts)growthParts.push(part.applyMatrix4(transform));
+      for(const part of parts){
+        if(seed%5===3){
+          const positions=part.getAttribute('position'),weights=new Float32Array(positions.count);
+          for(let i=0;i<positions.count;i++)weights[i]=Math.max(0,(positions.getY(i)-.12)/.85)**1.6;
+          part.userData.reefFlexWeights=weights;
+        }
+        growthParts.push(part.applyMatrix4(transform));
+      }
       return true;
     }
     function plant(origin:THREE.Vector3,target:THREE.Vector3,seed:number){
@@ -1461,7 +1649,11 @@ export function buildAquarium(){
       growthParts.push(blob({s:[.18,.085,.14],p:[point.x+.24,point.y+.025,point.z],
         top:'#a59377',detail:1,seed}));
     }
-    if(growthParts.length)island.add(piece(growthParts));
+    if(growthParts.length){
+      for(const part of growthParts)part.setAttribute('reefFlex',new THREE.BufferAttribute(
+        part.userData.reefFlexWeights??new Float32Array(part.getAttribute('position').count),1));
+      const growth=piece(growthParts);growth.name='established-coral';island.add(growth);
+    }
 
     const rubble:Geo[]=[];
     for(let i=0;i<29;i++){
@@ -1471,11 +1663,11 @@ export function buildAquarium(){
       rubble.push(blob({s:[size*1.45,size*.65,size],p:[x,.67,z],top:i%3===0?'#b49b79':'#8f806b',
         detail:1,jit:.20,warp:rockWarp(i+70)}));
     }
-    island.add(piece(rubble));
+    const footScree=piece(rubble);footScree.name='foot-scree';island.add(footScree);
   }
 
   // A sunken pirate ship rests off the left shoulder of the reef.
-  const wreck=new THREE.Group();
+  const wreck=new THREE.Group();wreck.name='shipwreck';
   wreck.position.set(5,1.0,28);
   wreck.scale.setScalar(2.45);
   wreck.rotation.set(.18,.28,-.06);
@@ -1560,7 +1752,7 @@ export function buildAquarium(){
     const y=1.36+.36*hash(i*5);
     wreckParts.push(blob({s:[.12,.095,.10],p:[x,y,z],top:i%3===0?'#8b876b':'#526a50',detail:1,seed:i}));
   }
-  const wreckMesh=piece(wreckParts);
+  const wreckMesh=piece(wreckParts);wreckMesh.name='wreck-hull';
   // Seat the central keel in the actual terrain under the tilted hull.
   const seabedRay=new THREE.Raycaster();
   const down=new THREE.Vector3(0,-1,0);
@@ -1592,7 +1784,7 @@ export function buildAquarium(){
   }
   chestParts.push(finish(new THREE.BoxGeometry(.31,.30,.10).translate(0,.77,.72),finPaint('#b79855')));
   chestParts.push(finish(new THREE.BoxGeometry(.059,.092,.019).translate(0,.76,.779),finPaint('#362e25')));
-  const chest=piece(chestParts);
+  const chest=piece(chestParts);chest.name='treasure-chest';
   seabedRay.set(new THREE.Vector3(14,20,31),down);
   const chestBed=seabedRay.intersectObject(seabed)[0];
   chest.position.set(14,(chestBed?.point.y??0)-.12,31);
@@ -1600,12 +1792,8 @@ export function buildAquarium(){
   scene.add(chest);
   occluders.push(chest);
 
-  // ---- soft glow under the island and light shafts
-  {
-    const glow=new THREE.Mesh(new THREE.PlaneGeometry(59,59),new THREE.MeshBasicMaterial({map:glowTexture('rgba(255,252,220,.22)','rgba(255,252,220,0)'),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
-    glow.rotation.x=-Math.PI/2;glow.position.y=.82;scene.add(glow);
-  }
-  const shafts=new THREE.Group();scene.add(shafts);
+  // ---- light shafts; conforming contact shadows are supplied by the environment pass
+  const shafts=new THREE.Group();shafts.name='light-shafts';scene.add(shafts);
   const shaftMap=shaftTexture();
   for(let i=0;i<6;i++){
     const mat=new THREE.MeshBasicMaterial({map:shaftMap,color:'#a8e8ea',transparent:true,
@@ -1643,57 +1831,87 @@ export function buildAquarium(){
         detail:1,jit:.07,seed:i,warp:rockWarp(i+layer*30)}));
     }
   }
-  scene.add(piece(distantReefs));
+  const distantTerrain=piece(distantReefs);distantTerrain.name='distant-reefs';scene.add(distantTerrain);
+
+  const environment=polishReefEnvironment(scene,{
+    seabed,island,sand:island.getObjectByName('sand-bank') as THREE.Mesh,
+    mountain:island.getObjectByName('mountain') as THREE.Mesh,
+    growth:island.getObjectByName('established-coral') as THREE.Mesh,
+    rubble:island.getObjectByName('foot-scree') as THREE.Mesh,
+    wreck,wreckMesh,chest,distantReefs:distantTerrain,shafts,
+  });
+  let quality:'low'|'medium'|'high'='high';
 
   // ---- creatures
   const label=(id: keyof typeof names) => names[id];
   /** Scale a creature so its longest horizontal extent is `size`. */
   const fit=(b:Built,size:number)=>{
-    b.root.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(b.root);const s=box.getSize(new THREE.Vector3());
+    // Precise rest vertices retain established proportions; padded GPU bounds are
+    // reserved for culling, route envelopes, and pointer targets.
+    b.root.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(b.root,true);const s=box.getSize(new THREE.Vector3());
     const k=size/Math.max(s.x,s.z);b.root.scale.setScalar(k);const c=box.getCenter(new THREE.Vector3());b.root.position.set(-c.x*k,-c.y*k,-c.z*k);
     return Math.max(s.x,s.y,s.z)*k;
   };
   const add=(key:string,b:Built,size:number,label:string,move:(holder:THREE.Group,t:number)=>void,minHit=1.4)=>{
     const holder=new THREE.Group(),visual=new THREE.Group();holder.add(visual);visual.add(b.root);
+    const species=speciesByProject[key]??'Sardine';
+    holder.name=`creature:${key}`;visual.name=`visual:${key}`;b.root.name=`anatomy:${key}`;
+    holder.userData={creature:true,creatureKey:key,species};visual.userData={creature:true,creatureKey:key};
+    const materials=prepareCreature(b.root,key);
     const extraScale = key === "futwar" ? 1 : 1.2;
     const currentSize = size * 1.15 * extraScale;
     const displaySize = key === 'futwar' || key === 'rag'
       ? currentSize
       : Math.max(1.54, currentSize * 1.89);
     fit(b, key === 'submarine' ? displaySize : displaySize * 1.10);
-    // click target: a box around the creature's rest pose, padded so thin animals (rays, eels, sardines) are still easy to hit
-    const bb=new THREE.Box3().setFromObject(b.root),bs=bb.getSize(new THREE.Vector3()),bc=bb.getCenter(new THREE.Vector3());
+    // Include complete articulated strokes as well as shader displacement. A rest
+    // box alone misses turtle flippers, manta tips, and the opposed sunfish fins.
+    const bb=new THREE.Box3(),poseBox=new THREE.Box3();
+    for(let frame=0;frame<=40;frame++){
+      b.anim(frame*.30);b.root.updateMatrixWorld(true);
+      bb.union(poseBox.setFromObject(b.root));
+    }
+    bb.expandByScalar(.045);
+    b.anim(0);b.root.updateMatrixWorld(true);
+    const bs=bb.getSize(new THREE.Vector3()),bc=bb.getCenter(new THREE.Vector3());
     const proxy=new THREE.Mesh(new THREE.BoxGeometry(Math.max(minHit,bs.x*1.05),Math.max(minHit*.8,bs.y*1.15),Math.max(minHit,bs.z*1.05)),new THREE.MeshBasicMaterial({visible:false}));
     proxy.position.copy(bc);
+    proxy.name=`target:${key}`;
     visual.add(proxy);scene.add(holder);
-    const c:Creature={key,holder,visual,anim:b.anim,move:(t)=>move(holder,t),hover:0};
+    const c:Creature={key,species,holder,visual,anim:b.anim,move:(t)=>move(holder,t),hover:0,
+      materials,restBounds:bb.clone(),radius:Math.hypot(bs.x,bs.y,bs.z)/2};
+    holder.userData.routeRadius=c.radius;
     creatures.push(c);
     hits.push({object:proxy,label,visual});
     (proxy.userData as {key:string}).key=key;
     return c;
   };
-  /** Circle the island. Fish face their direction of travel, bank slightly, bob, and the circle breathes a little. */
-  const orbit=(R0:number,y0:number,w:number,th0:number,o:{wobble?:number;bob?:number;cx?:number;cz?:number;clearWreck?:boolean}={})=>(h:THREE.Group,t:number)=>{
-    const th=th0+w*t*.68;
+  /** Smooth currents and a broad wreck detour keep the full body outside the sails.
+   * Heading, pitch and banking follow the actual curved path, including detours. */
+  const orbit=(R0:number,y0:number,w:number,th0:number,o:{wobble?:number;bob?:number;cx?:number;cz?:number;clearWreck?:boolean}={})=>swim((t,point)=>{
+    const phase=w*t*.68,th=th0+phase+.035*Math.sin(phase*.73);
     const radius=R0*1.87*(1+(o.wobble??.05)*Math.sin(th*1.7+th0));
     // Ease outward on the wreck side of the reef and return to the usual route.
     const angle=Math.atan2(Math.sin(th),Math.cos(th));
-    const detour=o.clearWreck ? 1-smooth(.72,1.07,Math.abs(angle-1.34)) : 0;
-    const rr=radius+Math.max(0,46-radius)*detour;
+    const distance=Math.abs(Math.atan2(Math.sin(angle-1.34),Math.cos(angle-1.34)));
+    const detour=o.clearWreck!==false?1-smooth(.59,1.11,distance):0;
+    const rr=radius+Math.max(0,49-radius)*detour;
     const x=(o.cx??0)+Math.cos(th)*rr,z=(o.cz??0)+Math.sin(th)*rr;
-    h.position.set(x,y0*2.25+(o.bob??.35)*Math.sin(t*.45+th0*2),z);
-    const dir=Math.sign(w),vx=-Math.sin(th)*dir,vz=Math.cos(th)*dir;
-    h.rotation.set(.1*dir,Math.atan2(-vz,vx),0,'YXZ');
-  };
+    point.set(x,y0*2.25+(o.bob??.35)*Math.sin(t*.23+th0*2),z);
+  });
   // Use the path tangent for heading, including climbs and dives.
   const swim = (path: (t: number, point: THREE.Vector3) => void) => {
-    const ahead = new THREE.Vector3();
+    const ahead = new THREE.Vector3(),behind=new THREE.Vector3(),velocity=new THREE.Vector3(),acceleration=new THREE.Vector3();
     return (holder: THREE.Group, t: number) => {
       path(t, holder.position);
-      path(t + .04, ahead);
-      ahead.sub(holder.position);
-      holder.rotation.set(0, Math.atan2(-ahead.z, ahead.x),
-        Math.atan2(ahead.y, Math.hypot(ahead.x, ahead.z)), 'YXZ');
+      path(t+.06,ahead);path(t-.06,behind);
+      velocity.subVectors(ahead,behind).multiplyScalar(1/.12);
+      acceleration.copy(ahead).add(behind).addScaledVector(holder.position,-2).multiplyScalar(1/.0036);
+      const horizontal=Math.hypot(velocity.x,velocity.z);
+      const turn=(velocity.x*acceleration.z-velocity.z*acceleration.x)/Math.max(.04,horizontal*horizontal);
+      const bank=THREE.MathUtils.clamp(turn*1.15,-.17,.17);
+      holder.rotation.set(bank,Math.atan2(-velocity.z,velocity.x),
+        Math.atan2(velocity.y,horizontal),'YXZ');
     };
   };
   const patrol = (x: number, y: number, z: number, width: number, depth: number,
@@ -1764,13 +1982,17 @@ export function buildAquarium(){
   let hoverKey:string|null=null;
   const keyOf=(hit:HitTarget|null)=>hit?((hit.object.userData as {key?:string}).key??null):null;
   const setHovered=(hit:HitTarget|null)=>{hoverKey=keyOf(hit);};
-  const calm=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;   // slow everything down for people who ask for less motion
-  const animate=(elapsed:number)=>{
-    const t=calm?elapsed*.35:elapsed;
+  let previousElapsed=0;
+  const animate=(elapsed:number,frameDelta?:number)=>{
+    // The application owns pause/reduced-motion time. This layer remains deterministic.
+    const t=elapsed,delta=Math.max(0,Math.min(.1,frameDelta??elapsed-previousElapsed));previousElapsed=elapsed;
+    environment.update(t,quality);
+    const response=1-Math.exp(-delta*11);
     for(const c of creatures){
       c.move(t);c.anim(c.key==='purchase'?t:t+c.key.length*.37);
-      c.hover+=(( c.key===hoverKey?1:0)-c.hover)*.18;
-      c.visual.scale.setScalar(1+.12*c.hover);
+      c.hover+=((c.key===hoverKey||c.key.startsWith('engineering-')&&hoverKey?.startsWith('engineering')?1:0)-c.hover)*response;
+      // Selection preserves anatomical scale and the broad, soft skin response.
+      for(const material of c.materials){material.emissive.setRGB(.025*c.hover,.085*c.hover,.095*c.hover);}
     }
     for(const s of swayers){s.g.rotation.z=s.amp*Math.sin(t*.9+s.ph);s.g.rotation.x=s.amp*.7*Math.cos(t*.7+s.ph*1.3);}
     shafts.rotation.y=Math.sin(t*.04)*.15;
@@ -1778,7 +2000,50 @@ export function buildAquarium(){
     return false;
   };
   animate(0);
-  return {scene,hits,occluders,setHovered,animate};
+  const findCreature=(key:string)=>creatures.find(c=>c.key===(key==='engineering'?'engineering-0':key));
+  const getCreaturePosition=(key:string,target=new THREE.Vector3())=>{
+    const creature=findCreature(key);return creature?creature.holder.getWorldPosition(target):null;
+  };
+  const getCreatureBounds=(key:string,target=new THREE.Box3())=>{
+    const creature=findCreature(key);if(!creature)return null;
+    creature.holder.updateWorldMatrix(true,false);
+    return target.copy(creature.restBounds).applyMatrix4(creature.holder.matrixWorld);
+  };
+  const getCreatureDiagnostics=()=>creatures.map(c=>{
+    const motions:{name:string;kind:string;time:number}[]=[];
+    c.visual.traverse(node=>{if(node.userData.motion)motions.push({name:node.name,
+      kind:node.userData.motion.kind,time:node.userData.motion.uniforms.reefTime.value});});
+    return {key:c.key,species:c.species,position:c.holder.position.toArray(),radius:c.radius,
+      bounds:getCreatureBounds(c.key)!.getSize(new THREE.Vector3()).toArray(),shaderMotionNodes:motions,
+      materialCount:c.materials.length};
+  });
+  let disposed=false;
+  const dispose=()=>{
+    if(disposed)return;disposed=true;
+    const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),textures=new Set<THREE.Texture>();
+    const keepMaterial=(material:THREE.Material)=>{
+      materials.add(material);
+      for(const value of Object.values(material))if(value instanceof THREE.Texture)textures.add(value);
+    };
+    scene.traverse(object=>{
+      if(object instanceof THREE.Mesh||object instanceof THREE.Points||object instanceof THREE.Line){
+        geometries.add(object.geometry);
+        for(const material of Array.isArray(object.material)?object.material:[object.material])keepMaterial(material);
+      }
+      if(object instanceof THREE.Mesh){
+        if(object.customDepthMaterial)keepMaterial(object.customDepthMaterial);
+        if(object.customDistanceMaterial)keepMaterial(object.customDistanceMaterial);
+      }
+    });
+    if(scene.background instanceof THREE.Texture)textures.add(scene.background);
+    if(scene.environment)textures.add(scene.environment);
+    geometries.forEach(geometry=>geometry.dispose());
+    materials.forEach(material=>material.dispose());textures.forEach(texture=>texture.dispose());
+    scene.clear();
+    return {geometries:geometries.size,materials:materials.size,textures:textures.size};
+  };
+  return {scene,hits,occluders,setHovered,animate,getCreaturePosition,getCreatureBounds,getCreatureDiagnostics,
+    setQuality:(value:'low'|'medium'|'high')=>{quality=value;},dispose};
 }
 
 

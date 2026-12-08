@@ -1,0 +1,952 @@
+{
+  "scope": "CPU reconstruction of shader positions, exact BVH triangle intersection, solid-interior ray parity, and actual sand heights. Discrete time samples; actual rendered appearance is a separate review.",
+  "durationSeconds": 180,
+  "stepSeconds": 1,
+  "poses": 181,
+  "constructionMs": 1581.6035,
+  "routeTestMs": 4862.0754,
+  "canonicalProjectCount": 19,
+  "creatureActors": 27,
+  "uniqueCreatureGeometryCount": 81,
+  "uniqueCreatureAttributeBytes": 6479784,
+  "immutableGeometry": true,
+  "calmSelection": true,
+  "surfaceVertexProbes": 2447408,
+  "trianglePairs": 5649,
+  "geometryErrors": [],
+  "motionErrors": [],
+  "boundErrors": [],
+  "envelopeErrorCount": 0,
+  "envelopeErrors": [],
+  "interiorCollisionCount": 0,
+  "triangleContactCount": 0,
+  "bottomContactCount": 0,
+  "collisions": [],
+  "triangleContacts": [],
+  "bottomContacts": [],
+  "anatomy": [
+    {
+      "key": "futwar",
+      "species": "Whale shark",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 37092,
+          "triangles": 12364
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.7706940195369736
+        }
+      ]
+    },
+    {
+      "key": "game",
+      "species": "Hammerhead shark",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 8736,
+          "triangles": 2912
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.6392238323718169
+        }
+      ]
+    },
+    {
+      "key": "spotify",
+      "species": "Sea turtle",
+      "meshes": [
+        {
+          "name": "turtle-scuted-carapace",
+          "vertices": 720,
+          "triangles": 240
+        },
+        {
+          "name": "spotify-anatomy",
+          "vertices": 6852,
+          "triangles": 2284
+        },
+        {
+          "name": "spotify-anatomy",
+          "vertices": 120,
+          "triangles": 40
+        },
+        {
+          "name": "spotify-anatomy",
+          "vertices": 120,
+          "triangles": 40
+        },
+        {
+          "name": "spotify-anatomy",
+          "vertices": 72,
+          "triangles": 24
+        },
+        {
+          "name": "spotify-anatomy",
+          "vertices": 72,
+          "triangles": 24
+        }
+      ],
+      "motion": []
+    },
+    {
+      "key": "rag",
+      "species": "Manatee",
+      "meshes": [
+        {
+          "name": "rag-anatomy",
+          "vertices": 4824,
+          "triangles": 1608
+        },
+        {
+          "name": "rag-anatomy",
+          "vertices": 156,
+          "triangles": 52
+        },
+        {
+          "name": "rag-anatomy",
+          "vertices": 108,
+          "triangles": 36
+        },
+        {
+          "name": "rag-anatomy",
+          "vertices": 108,
+          "triangles": 36
+        }
+      ],
+      "motion": []
+    },
+    {
+      "key": "gas",
+      "species": "Manta ray",
+      "meshes": [
+        {
+          "name": "gas-anatomy",
+          "vertices": 4908,
+          "triangles": 1636
+        },
+        {
+          "name": "body-wave-skin",
+          "vertices": 300,
+          "triangles": 100
+        },
+        {
+          "name": "flex-wing-skin",
+          "vertices": 132,
+          "triangles": 44
+        },
+        {
+          "name": "flex-wing-skin",
+          "vertices": 132,
+          "triangles": 44
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.4357626765023359
+        },
+        {
+          "name": "flex-wing-skin",
+          "kind": "flex-wing",
+          "tipTravelLocal": 1.0915620371682
+        },
+        {
+          "name": "flex-wing-skin",
+          "kind": "flex-wing",
+          "tipTravelLocal": 1.0915620371682
+        }
+      ]
+    },
+    {
+      "key": "kaggle",
+      "species": "Jellyfish",
+      "meshes": [
+        {
+          "name": "jelly-translucent-bell",
+          "vertices": 480,
+          "triangles": 160
+        },
+        {
+          "name": "kaggle-anatomy",
+          "vertices": 1740,
+          "triangles": 580
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "vertices": 864,
+          "triangles": 288
+        }
+      ],
+      "motion": [
+        {
+          "name": "jelly-trailing-arm",
+          "kind": "drifting-arm",
+          "tipTravelLocal": 0.5623943176889892
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "kind": "drifting-arm",
+          "tipTravelLocal": 0.6611906140614634
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "kind": "drifting-arm",
+          "tipTravelLocal": 0.729589174430275
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "kind": "drifting-arm",
+          "tipTravelLocal": 0.6855128689732213
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "kind": "drifting-arm",
+          "tipTravelLocal": 0.5927947165293698
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "kind": "drifting-arm",
+          "tipTravelLocal": 0.661193319445163
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "kind": "drifting-arm",
+          "tipTravelLocal": 0.6444708362862764
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "kind": "drifting-arm",
+          "tipTravelLocal": 0.797988122473694
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "kind": "drifting-arm",
+          "tipTravelLocal": 0.5927937898390979
+        },
+        {
+          "name": "jelly-trailing-arm",
+          "kind": "drifting-arm",
+          "tipTravelLocal": 0.6034346659734181
+        }
+      ]
+    },
+    {
+      "key": "ds310project2",
+      "species": "Sailfish",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 4164,
+          "triangles": 1388
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.6684757153395686
+        }
+      ]
+    },
+    {
+      "key": "lineup",
+      "species": "Ocean sunfish",
+      "meshes": [
+        {
+          "name": "lineup-anatomy",
+          "vertices": 6540,
+          "triangles": 2180
+        },
+        {
+          "name": "flex-tall-skin",
+          "vertices": 108,
+          "triangles": 36
+        },
+        {
+          "name": "flex-tall-skin",
+          "vertices": 108,
+          "triangles": 36
+        }
+      ],
+      "motion": [
+        {
+          "name": "flex-tall-skin",
+          "kind": "flex-tall",
+          "tipTravelLocal": 0.32541996226810366
+        },
+        {
+          "name": "flex-tall-skin",
+          "kind": "flex-tall",
+          "tipTravelLocal": 0.32541996226810366
+        }
+      ]
+    },
+    {
+      "key": "shotmake",
+      "species": "Bluefin tuna",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 12168,
+          "triangles": 4056
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.6968062640428411
+        }
+      ]
+    },
+    {
+      "key": "purchase",
+      "species": "Squid",
+      "meshes": [
+        {
+          "name": "squid-contracting-mantle",
+          "vertices": 504,
+          "triangles": 168
+        },
+        {
+          "name": "purchase-anatomy",
+          "vertices": 1656,
+          "triangles": 552
+        },
+        {
+          "name": "flex-tall-skin",
+          "vertices": 60,
+          "triangles": 20
+        },
+        {
+          "name": "flex-tall-skin",
+          "vertices": 60,
+          "triangles": 20
+        },
+        {
+          "name": "squid-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "squid-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "squid-feeding-tentacle",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "squid-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "squid-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "squid-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "squid-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "squid-feeding-tentacle",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "squid-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "squid-arm",
+          "vertices": 864,
+          "triangles": 288
+        }
+      ],
+      "motion": [
+        {
+          "name": "flex-tall-skin",
+          "kind": "flex-tall",
+          "tipTravelLocal": 0.0952543226520898
+        },
+        {
+          "name": "flex-tall-skin",
+          "kind": "flex-tall",
+          "tipTravelLocal": 0.0952543226520898
+        },
+        {
+          "name": "squid-arm",
+          "kind": "jet-arm",
+          "tipTravelLocal": 0.3463129571510619
+        },
+        {
+          "name": "squid-arm",
+          "kind": "jet-arm",
+          "tipTravelLocal": 0.41618978728412276
+        },
+        {
+          "name": "squid-feeding-tentacle",
+          "kind": "jet-arm",
+          "tipTravelLocal": 1.0739420277725371
+        },
+        {
+          "name": "squid-arm",
+          "kind": "jet-arm",
+          "tipTravelLocal": 0.30336472184167695
+        },
+        {
+          "name": "squid-arm",
+          "kind": "jet-arm",
+          "tipTravelLocal": 0.4012767641328917
+        },
+        {
+          "name": "squid-arm",
+          "kind": "jet-arm",
+          "tipTravelLocal": 0.5076616314461181
+        },
+        {
+          "name": "squid-arm",
+          "kind": "jet-arm",
+          "tipTravelLocal": 0.34012478086460013
+        },
+        {
+          "name": "squid-feeding-tentacle",
+          "kind": "jet-arm",
+          "tipTravelLocal": 1.0739420277725371
+        },
+        {
+          "name": "squid-arm",
+          "kind": "jet-arm",
+          "tipTravelLocal": 0.4698105617372824
+        },
+        {
+          "name": "squid-arm",
+          "kind": "jet-arm",
+          "tipTravelLocal": 0.32426923128435203
+        }
+      ]
+    },
+    {
+      "key": "allstar",
+      "species": "Mahi-mahi",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 4968,
+          "triangles": 1656
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.6774375779549973
+        }
+      ]
+    },
+    {
+      "key": "letterboxd",
+      "species": "Dumbo octopus",
+      "meshes": [
+        {
+          "name": "letterboxd-anatomy",
+          "vertices": 5472,
+          "triangles": 1824
+        },
+        {
+          "name": "letterboxd-anatomy",
+          "vertices": 72,
+          "triangles": 24
+        },
+        {
+          "name": "letterboxd-anatomy",
+          "vertices": 72,
+          "triangles": 24
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "vertices": 864,
+          "triangles": 288
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "vertices": 864,
+          "triangles": 288
+        }
+      ],
+      "motion": [
+        {
+          "name": "dumbo-webbed-arm",
+          "kind": "curled-arm",
+          "tipTravelLocal": 0.38131402679117354
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "kind": "curled-arm",
+          "tipTravelLocal": 0.3761431901859085
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "kind": "curled-arm",
+          "tipTravelLocal": 0.3681458914146369
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "kind": "curled-arm",
+          "tipTravelLocal": 0.3813118718371444
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "kind": "curled-arm",
+          "tipTravelLocal": 0.3761583883519515
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "kind": "curled-arm",
+          "tipTravelLocal": 0.3680493651108395
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "kind": "curled-arm",
+          "tipTravelLocal": 0.381208105732057
+        },
+        {
+          "name": "dumbo-webbed-arm",
+          "kind": "curled-arm",
+          "tipTravelLocal": 0.3761863107544194
+        }
+      ]
+    },
+    {
+      "key": "skillissue",
+      "species": "Lionfish",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 7716,
+          "triangles": 2572
+        },
+        {
+          "name": "skillissue-anatomy",
+          "vertices": 351,
+          "triangles": 117
+        },
+        {
+          "name": "skillissue-anatomy",
+          "vertices": 351,
+          "triangles": 117
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.2033038685230416
+        }
+      ]
+    },
+    {
+      "key": "moneyball",
+      "species": "Longnose butterflyfish",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 5700,
+          "triangles": 1900
+        },
+        {
+          "name": "moneyball-anatomy",
+          "vertices": 72,
+          "triangles": 24
+        },
+        {
+          "name": "moneyball-anatomy",
+          "vertices": 72,
+          "triangles": 24
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.3494194355255487
+        }
+      ]
+    },
+    {
+      "key": "archetypes",
+      "species": "Longhorn cowfish",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 3876,
+          "triangles": 1292
+        },
+        {
+          "name": "archetypes-anatomy",
+          "vertices": 72,
+          "triangles": 24
+        },
+        {
+          "name": "archetypes-anatomy",
+          "vertices": 72,
+          "triangles": 24
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.37928647732535203
+        }
+      ]
+    },
+    {
+      "key": "singapore",
+      "species": "Napoleon wrasse",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 8904,
+          "triangles": 2968
+        },
+        {
+          "name": "singapore-anatomy",
+          "vertices": 84,
+          "triangles": 28
+        },
+        {
+          "name": "singapore-anatomy",
+          "vertices": 84,
+          "triangles": 28
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.5906237284777114
+        }
+      ]
+    },
+    {
+      "key": "nbawins",
+      "species": "Clown triggerfish",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 9132,
+          "triangles": 3044
+        },
+        {
+          "name": "nbawins-anatomy",
+          "vertices": 72,
+          "triangles": 24
+        },
+        {
+          "name": "nbawins-anatomy",
+          "vertices": 72,
+          "triangles": 24
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.348481489294712
+        }
+      ]
+    },
+    {
+      "key": "macropad",
+      "species": "Clownfish",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 5136,
+          "triangles": 1712
+        },
+        {
+          "name": "macropad-anatomy",
+          "vertices": 72,
+          "triangles": 24
+        },
+        {
+          "name": "macropad-anatomy",
+          "vertices": 72,
+          "triangles": 24
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.274313824765822
+        }
+      ]
+    },
+    {
+      "key": "submarine",
+      "species": "Yellow submarine",
+      "meshes": [
+        {
+          "name": "submarine-anatomy",
+          "vertices": 3720,
+          "triangles": 1240
+        },
+        {
+          "name": "submarine-porthole-glass",
+          "vertices": 960,
+          "triangles": 320
+        },
+        {
+          "name": "submarine-anatomy",
+          "vertices": 1296,
+          "triangles": 432
+        }
+      ],
+      "motion": []
+    },
+    {
+      "key": "engineering-0",
+      "species": "Sardine",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 5292,
+          "triangles": 1764
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.2941879507010015
+        }
+      ]
+    },
+    {
+      "key": "engineering-1",
+      "species": "Sardine",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 5292,
+          "triangles": 1764
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.2941879507010015
+        }
+      ]
+    },
+    {
+      "key": "engineering-2",
+      "species": "Sardine",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 5292,
+          "triangles": 1764
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.2941879507010015
+        }
+      ]
+    },
+    {
+      "key": "engineering-3",
+      "species": "Sardine",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 5292,
+          "triangles": 1764
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.2941879507010015
+        }
+      ]
+    },
+    {
+      "key": "engineering-4",
+      "species": "Sardine",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 5292,
+          "triangles": 1764
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.2941879507010015
+        }
+      ]
+    },
+    {
+      "key": "engineering-5",
+      "species": "Sardine",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 5292,
+          "triangles": 1764
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.2941879507010015
+        }
+      ]
+    },
+    {
+      "key": "engineering-6",
+      "species": "Sardine",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 5292,
+          "triangles": 1764
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.2941879507010015
+        }
+      ]
+    },
+    {
+      "key": "engineering-7",
+      "species": "Sardine",
+      "meshes": [
+        {
+          "name": "body-wave-skin",
+          "vertices": 5292,
+          "triangles": 1764
+        }
+      ],
+      "motion": [
+        {
+          "name": "body-wave-skin",
+          "kind": "body-wave",
+          "tipTravelLocal": 0.2941879507010015
+        }
+      ]
+    }
+  ]
+}

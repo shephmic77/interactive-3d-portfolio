@@ -4,12 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 127.0.0.1",
+    "build:standalone": "node scripts/build-preview.mjs",
+    "check:content": "node scripts/qa-checks.mjs",
+    "review:creatures": "node scripts/build-creature-review.mjs"
   },
   "dependencies": {
-    "three": "^0.180.0"
+    "three": "^0.180.0",
+    "three-mesh-bvh": "^0.10.0"
   },
   "devDependencies": {
     "@types/three": "^0.180.0",

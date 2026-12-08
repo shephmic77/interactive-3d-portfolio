@@ -1,0 +1,332 @@
+[
+  {
+    "version": "before",
+    "scope": "Node CPU construction and update only; canvas creation stubbed, no renderer or GPU.",
+    "constructionMs": 2192.0974,
+    "medianAnimationMs": 3.3463000000001557,
+    "p95AnimationMs": 4.369599999999991,
+    "meshes": 120,
+    "triangles": 235006,
+    "points": 185,
+    "geometries": 121,
+    "materials": 37,
+    "attributeBytes": 25370024,
+    "textureRgbaBytes": 196608,
+    "textureNote": "RGBA base-level estimate; excludes mipmaps, drivers, BVH and shader storage.",
+    "creatures": [
+      {
+        "key": "futwar",
+        "label": "FutWAR",
+        "meshes": 2,
+        "triangles": 11520
+      },
+      {
+        "key": "game",
+        "label": "For the Realm",
+        "meshes": 2,
+        "triangles": 3484
+      },
+      {
+        "key": "spotify",
+        "label": "Spotify Playlist Curator",
+        "meshes": 6,
+        "triangles": 2504
+      },
+      {
+        "key": "rag",
+        "label": "Basketball RAG Assistant",
+        "meshes": 5,
+        "triangles": 1744
+      },
+      {
+        "key": "gas",
+        "label": "Geospatial Agentic Services",
+        "meshes": 5,
+        "triangles": 1036
+      },
+      {
+        "key": "kaggle",
+        "label": "DS 310 Kaggle Project",
+        "meshes": 13,
+        "triangles": 2402
+      },
+      {
+        "key": "ds310project2",
+        "label": "DS 310 Project 2",
+        "meshes": 2,
+        "triangles": 1352
+      },
+      {
+        "key": "lineup",
+        "label": "Lineup Impact Explorer",
+        "meshes": 4,
+        "triangles": 2104
+      },
+      {
+        "key": "shotmake",
+        "label": "NBA Shot Make Probability Model",
+        "meshes": 2,
+        "triangles": 4036
+      },
+      {
+        "key": "purchase",
+        "label": "Online Purchase Prediction",
+        "meshes": 15,
+        "triangles": 2692
+      },
+      {
+        "key": "allstar",
+        "label": "NBA All-Star Prediction",
+        "meshes": 2,
+        "triangles": 1620
+      },
+      {
+        "key": "letterboxd",
+        "label": "Letterboxd Analyzer",
+        "meshes": 12,
+        "triangles": 2268
+      },
+      {
+        "key": "skillissue",
+        "label": "Skill Issue",
+        "meshes": 4,
+        "triangles": 2818
+      },
+      {
+        "key": "moneyball",
+        "label": "NBA Moneyball",
+        "meshes": 2,
+        "triangles": 2152
+      },
+      {
+        "key": "archetypes",
+        "label": "NBA Player Archetypes",
+        "meshes": 2,
+        "triangles": 1304
+      },
+      {
+        "key": "singapore",
+        "label": "Singapore Development Model",
+        "meshes": 4,
+        "triangles": 2988
+      },
+      {
+        "key": "nbawins",
+        "label": "NBA Team Winning Factors",
+        "meshes": 2,
+        "triangles": 3296
+      },
+      {
+        "key": "macropad",
+        "label": "Pluto12 Macropad",
+        "meshes": 2,
+        "triangles": 1724
+      },
+      {
+        "key": "submarine",
+        "label": "About me",
+        "meshes": 3,
+        "triangles": 2004
+      },
+      {
+        "key": "engineering-0",
+        "label": "Engineering Portfolio",
+        "meshes": 2,
+        "triangles": 1616
+      }
+    ],
+    "environment": []
+  },
+  {
+    "version": "after",
+    "scope": "Node CPU construction and update only; canvas creation stubbed, no renderer or GPU.",
+    "constructionMs": 1631.4111999999996,
+    "medianAnimationMs": 0.06340000000000146,
+    "p95AnimationMs": 0.13769999999931315,
+    "meshes": 148,
+    "triangles": 229854,
+    "points": 185,
+    "geometries": 142,
+    "materials": 114,
+    "attributeBytes": 25152084,
+    "textureRgbaBytes": 135168,
+    "textureNote": "RGBA base-level estimate; excludes mipmaps, drivers, BVH and shader storage.",
+    "creatures": [
+      {
+        "key": "futwar",
+        "label": "FutWAR",
+        "meshes": 2,
+        "triangles": 12376
+      },
+      {
+        "key": "game",
+        "label": "For the Realm",
+        "meshes": 2,
+        "triangles": 2924
+      },
+      {
+        "key": "spotify",
+        "label": "Spotify Playlist Curator",
+        "meshes": 7,
+        "triangles": 2664
+      },
+      {
+        "key": "rag",
+        "label": "Basketball RAG Assistant",
+        "meshes": 5,
+        "triangles": 1744
+      },
+      {
+        "key": "gas",
+        "label": "Geospatial Agentic Services",
+        "meshes": 5,
+        "triangles": 1836
+      },
+      {
+        "key": "kaggle",
+        "label": "DS 310 Kaggle Project",
+        "meshes": 13,
+        "triangles": 3632
+      },
+      {
+        "key": "ds310project2",
+        "label": "DS 310 Project 2",
+        "meshes": 2,
+        "triangles": 1400
+      },
+      {
+        "key": "lineup",
+        "label": "Lineup Impact Explorer",
+        "meshes": 4,
+        "triangles": 2264
+      },
+      {
+        "key": "shotmake",
+        "label": "NBA Shot Make Probability Model",
+        "meshes": 2,
+        "triangles": 4068
+      },
+      {
+        "key": "purchase",
+        "label": "Online Purchase Prediction",
+        "meshes": 15,
+        "triangles": 3652
+      },
+      {
+        "key": "allstar",
+        "label": "NBA All-Star Prediction",
+        "meshes": 2,
+        "triangles": 1668
+      },
+      {
+        "key": "letterboxd",
+        "label": "Letterboxd Analyzer",
+        "meshes": 12,
+        "triangles": 4188
+      },
+      {
+        "key": "skillissue",
+        "label": "Skill Issue",
+        "meshes": 4,
+        "triangles": 2818
+      },
+      {
+        "key": "moneyball",
+        "label": "NBA Moneyball",
+        "meshes": 4,
+        "triangles": 1960
+      },
+      {
+        "key": "archetypes",
+        "label": "NBA Player Archetypes",
+        "meshes": 4,
+        "triangles": 1352
+      },
+      {
+        "key": "singapore",
+        "label": "Singapore Development Model",
+        "meshes": 4,
+        "triangles": 3036
+      },
+      {
+        "key": "nbawins",
+        "label": "NBA Team Winning Factors",
+        "meshes": 4,
+        "triangles": 3104
+      },
+      {
+        "key": "macropad",
+        "label": "Pluto12 Macropad",
+        "meshes": 4,
+        "triangles": 1772
+      },
+      {
+        "key": "submarine",
+        "label": "About me",
+        "meshes": 4,
+        "triangles": 2004
+      },
+      {
+        "key": "engineering-0",
+        "label": "Engineering Portfolio",
+        "meshes": 2,
+        "triangles": 1776
+      }
+    ],
+    "environment": [
+      {
+        "name": "mountain",
+        "meshes": 1,
+        "triangles": 28692
+      },
+      {
+        "name": "seabed",
+        "meshes": 1,
+        "triangles": 4672
+      },
+      {
+        "name": "sand-bank",
+        "meshes": 1,
+        "triangles": 224
+      },
+      {
+        "name": "established-coral",
+        "meshes": 1,
+        "triangles": 109384
+      },
+      {
+        "name": "foot-scree",
+        "meshes": 1,
+        "triangles": 2320
+      },
+      {
+        "name": "shipwreck",
+        "meshes": 1,
+        "triangles": 2770
+      },
+      {
+        "name": "treasure-chest",
+        "meshes": 1,
+        "triangles": 408
+      },
+      {
+        "name": "distant-reefs",
+        "meshes": 1,
+        "triangles": 2800
+      },
+      {
+        "name": "reef-discoveries",
+        "meshes": 19,
+        "triangles": 5902
+      }
+    ],
+    "cleanup": {
+      "geometries": 142,
+      "materials": 168,
+      "textures": 3,
+      "geometryDisposalEvents": 142,
+      "idempotent": true,
+      "emptyScene": true
+    }
+  }
+]
