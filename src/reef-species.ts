@@ -5,6 +5,7 @@ export const species: Record<string, string> = {
   shotmake: 'Bluefin tuna', purchase: 'Squid', allstar: 'Mahi-mahi', letterboxd: 'Dumbo octopus',
   skillissue: 'Lionfish', moneyball: 'Butterflyfish', archetypes: 'Cowfish',
   singapore: 'Napoleon wrasse', nbawins: 'Triggerfish', macropad: 'Clownfish', engineering: 'Sardine school',
+  aisafety: 'Pufferfish', kotc: 'King crab',
 };
 
 /** Restrained skin colours, independent of each project's chart accent. */
@@ -14,6 +15,7 @@ export const speciesColors: Record<string, string> = {
   shotmake: '#91b4cc', purchase: '#c7a697', allstar: '#b8c97e', letterboxd: '#cdaea6',
   skillissue: '#d2b29d', moneyball: '#d9cd83', archetypes: '#b3c898',
   singapore: '#79bfb9', nbawins: '#afc3b6', macropad: '#e5ad78', engineering: '#bacfd3',
+  aisafety: '#cdbf98', kotc: '#d9917a',
 };
 
 const fish = 'M8 25Q21 7 43 21L56 12 51 25 56 38 43 29Q21 44 8 25Z';
@@ -36,6 +38,8 @@ const outlines: Record<string, string> = {
   singapore: 'M6 25Q11 12 20 13L23 7 33 11 41 20 48 23 58 17 57 34 45 31Q25 43 13 32L6 31Z',
   nbawins: 'M8 26L22 10 37 10 45 22 57 15 54 27 58 38 43 31 25 40Z',
   macropad: 'M8 25Q12 15 23 14L29 7 36 15 44 21 55 16 57 34 44 29 35 35 28 40 23 33Q12 34 8 25Z',
+  aisafety: 'M9 26Q9 11 27 10Q41 10 46 20L57 14 54 26 57 38 46 32Q41 42 27 42Q9 41 9 26ZM24 10L26 5 29 10ZM33 10L36 6 37 11ZM18 13L18 8 22 11ZM24 42L26 47 29 42ZM33 42L36 46 37 41Z',
+  kotc: 'M22 28Q22 19 32 19Q42 19 42 28Q42 37 32 37Q22 37 22 28ZM23 25L12 18L5 25L7 26L12 21L23 28ZM22 29L10 28L4 35L6 36L11 31L22 32ZM23 33L13 37L9 45L11 45L15 40L24 36ZM27 21L23 13L18 9L20 6L26 9L25 13L29 20ZM41 25L52 18L59 25L57 26L52 21L41 28ZM42 29L54 28L60 35L58 36L53 31L42 32ZM41 33L51 37L55 45L53 45L49 40L40 36ZM37 21L41 13L46 9L44 6L38 9L39 13L35 20Z',
   engineering: 'M4 15L13 9 25 14 30 8 29 20 23 17 12 21ZM25 29L35 23 47 28 53 21 52 35 46 31 35 36ZM4 38L13 33 25 38 29 32 29 45 24 42 13 46Z',
 };
 

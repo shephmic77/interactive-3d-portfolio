@@ -1,6 +1,6 @@
 import { MarchingCubes } from 'three/addons/objects/MarchingCubes.js';
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, cos, float, instancedBufferAttribute, length, max as tslMax, min as tslMin, mix as tslMix, positionGeometry, sign, sin, smoothstep, step, uniform, vec3 } from 'three/tsl';
+import { abs, attribute, clamp, cos, cross, dot, float, fract, instancedBufferAttribute, length, max as tslMax, min as tslMin, mix as tslMix, positionGeometry, sign, sin, smoothstep, step, uniform, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import names from './project-names.json';
 import { accelerateTerrain } from './reef-raycast';
@@ -9,6 +9,8 @@ import type { CreatureModel, CreatureModels } from './reef-models';
 
 /** Procedural reef and animated portfolio creatures for the standalone scene preview. */
 type Creature = { key: string; species: string; holder: THREE.Group; visual: THREE.Group; anim: (t: number) => void; move: (t: number) => void; hover: number; materials: Skin[]; restBounds: THREE.Box3; radius: number; gait?: Gait;
+  /** Pufferfish inflation uniforms and the eased hover level (0 rest .. 1 fully puffed). */
+  puffs?: THREE.UniformNode<number>[]; puffLevel?: number;
   /** Default motion layer: species secondary motion, eased hover turn and fin flare uniforms. */
   life?: Life; look?: number; lift?: number; fins?: { u: THREE.UniformNode<number>; base: number }[]; holds?: THREE.UniformNode<number>[]; stroke?: number; flash?: number };
 /** Secondary motion applied to a creature's `visual` group (never its route): body recoil yaw in
@@ -41,6 +43,8 @@ const P2 = !(typeof location !== 'undefined' && new URLSearchParams(location.sea
  * flippers ease in and out over ~2.5 s instead of folding in ~1 s. Still a pure function of t. */
 const HOLD_WINDOW=5.5, HOLD_TAPS=[...Array(9)].map((_,k)=>.5-.5*Math.cos(2*Math.PI*(k+1)/10));
 const HOLD_SUM=HOLD_TAPS.reduce((a,b)=>a+b,0);
+/** Pufferfish inflate / deflate time on hover (s). */
+const PUFF_TIME=.4;
 /** Creature skins: classic Phong (auto-converted by WebGPURenderer) or Phong node materials with GPU motion. */
 type Skin = THREE.MeshPhongMaterial | THREE.MeshPhongNodeMaterial;
 type HitTarget = { object: THREE.Object3D; label: string; visual: THREE.Object3D };
@@ -231,7 +235,8 @@ const speciesByProject:Record<string,string>={futwar:'Whale shark',game:'Hammerh
   rag:'Manatee',gas:'Manta ray',kaggle:'Jellyfish',ds310project2:'Sailfish',lineup:'Ocean sunfish',
   shotmake:'Bluefin tuna',purchase:'Squid',allstar:'Mahi-mahi',letterboxd:'Dumbo octopus',skillissue:'Lionfish',
   moneyball:'Longnose butterflyfish',archetypes:'Longhorn cowfish',singapore:'Napoleon wrasse',
-  nbawins:'Clown triggerfish',macropad:'Clownfish',submarine:'Yellow submarine'};
+  nbawins:'Clown triggerfish',macropad:'Clownfish',submarine:'Yellow submarine',
+  aisafety:'White-spotted puffer',kotc:'Red king crab'};
 
 /** Skin response stays restrained: silver fish catch broad cool highlights while the
  * turtle and manatee remain matte. No identity-changing texture replacement. */
@@ -1266,6 +1271,47 @@ function squid(): Built {
 // displacement is weighted to zero where a fin, flipper, arm or tail meets the body. Shader motion
 // is mirrored on the CPU in `sample` (picking, bounds, audits) and is a pure function of t.
 // ---------------------------------------------------------------------------------------------
+/** `?models=classic` stand-ins for the two newest animals: a round, spotted puffer on the shared body wave
+ * and a rigid king crab (carapace, claws and six walking legs) that the seabed walker carries. */
+function pufferfish():Built{
+  const brown='#7f735f',pale='#e6dfcf';
+  const spots=(x:number,y:number,z:number,f:number)=>{
+    const spot=hash(Math.round(x*26)*3.1+Math.round(y*26)*5.7+Math.round(z*26)*1.3)>.78&&y>-.08;
+    return shade(spot?col(pale):mix(col(pale),col(brown),smooth(-.12,0,y)),f,.07,3);
+  };
+  const parts:Geo[]=[
+    blob({s:[.31,.24,.235],p:[.02,0,0],top:brown,detail:2,color:spots}),
+    blob({s:[.07,.05,.06],p:[.31,-.03,0],top:'#b9ad94',detail:1}),
+    fin([-.25,.02,0],[-.47,.15,0],[-.47,-.13,0],brown,.035),
+    fin([-.12,.21,0],[-.24,.30,0],[-.22,.17,0],brown,.03),
+    fin([-.12,-.2,0],[-.24,-.28,0],[-.22,-.15,0],brown,.03),
+    ...[-1,1].map(side=>fin([.08,-.02,side*.2],[-.02,.06,side*.31],[-.02,-.09,side*.29],'#a89a80',.025)),
+    ...eyes(.2,.09,.17,.045),
+  ];
+  return swimmer(parts,2.6,.045,.55);
+}
+function kingCrab():Built{
+  const red='#a24a3b',dark='#6a2d27',pale='#dcae92';
+  const parts:Geo[]=[blob({s:[.19,.085,.2],p:[0,.03,0],top:red,belly:pale,bellyAt:.0,detail:1,jit:.12})];
+  const segment=(a:V3,b:V3,thick:number,hex:string)=>{
+    const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),len=d.length();
+    const yaw=Math.atan2(-d.z,d.x),pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));
+    return blob({s:[len*.55,thick,thick],p:[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],r:[0,yaw,pitch],top:hex,detail:0,jit:.12});
+  };
+  for(const side of [-1,1]){
+    for(let k=0;k<3;k++){
+      const hip:V3=[.09-.11*k,.01,side*.15],angle=(.75-.75*k)*side,reach=.36-.02*Math.abs(k-1);
+      const kneePoint:V3=[hip[0]+Math.sin(angle)*side*reach*.55,.09,side*(hip[2]*side+Math.cos(angle)*reach*.55)];
+      const foot:V3=[hip[0]+Math.sin(angle)*side*reach,-.12,side*(hip[2]*side+Math.cos(angle)*reach)];
+      parts.push(segment(hip,kneePoint,.026,red),segment(kneePoint,foot,.02,dark));
+    }
+    parts.push(segment([.15,0,side*.06],[.25,.0,side*.1],.03,red),
+      blob({s:[.07,.04,.045],p:[.3,-.01,side*.1],top:side>0?red:dark,belly:pale,detail:1}));
+  }
+  parts.push(...eyes(.19,.08,.04,.025));
+  return {root:(()=>{const g=new THREE.Group();g.add(piece(parts));return g;})(),anim(){}};
+}
+
 type ModelSample=(p:THREE.Vector3,t:number,index?:number)=>THREE.Vector3;
 const modelMesh=(geometry:Geo)=>new THREE.Mesh(geometry,bodyMat);
 const firstPart=(model:CreatureModel)=>model.parts.values().next().value as Geo;
@@ -1538,6 +1584,98 @@ function addPropWash(root:THREE.Object3D){
   propeller.parent.add(wash);
 }
 
+/** King crab (front +X, +Z = its right side): baked `_leg` (signed limb id: 0 body, ±1 claw, ±2..4 walking legs
+ * front to back) and `_legw` (0 at the hip, .5 at the knee, 1 at the tip), with each limb's hip and knee pivots
+ * and hinge axis in the root extras `rig`. Limbs are piecewise rigid: knee flex about the knee (outer half only),
+ * then lift about the hip hinge axis, then swing about +Y through the hip. The walking legs step in an
+ * alternating tripod (R2 L3 R4 against L2 R3 L4, half a cycle apart) on `reefWalk`, the gait cycle count the
+ * walker route derives from distance walked, so a planted foot travels back exactly as fast as the body moves
+ * forward. Each leg's swing is scaled by its forward lever so all six share one stride. Claws sway on the clock. */
+type CrabRig=Record<string,{hip:number[];knee:number[];axis:number[];out:number[]}>;
+/** Duty factor (fraction of a cycle a foot is planted; both tripods are down for .1 of each half cycle),
+ * middle-leg swing (rad), swing-phase lift (rad, negative raises) and knee fold (rad). */
+const CRAB_DUTY=.6,CRAB_SWING=.18,CRAB_LIFT=-.40,CRAB_KNEE=.32;
+const CRAB_LIMBS=[1,2,3,4,-1,-2,-3,-4],CRAB_GROUP_A=new Set([2,-3,4]);
+/** Rotation of a relative vector about a unit axis (TSL), matching Vector3.applyAxisAngle. */
+const rotAxis=(v:ShaderVec3,axis:ShaderVec3,angle:ShaderVec3)=>{
+  const c=cos(angle as any),s=sin(angle as any);
+  return (v as any).mul(c).add(cross(axis as any,v as any).mul(s)).add((axis as any).mul(dot(axis as any,v as any)).mul(float(1).sub(c)));
+};
+function crabModel(model:CreatureModel):Built{
+  const root=new THREE.Group(),geometry=firstPart(model),mesh=modelMesh(geometry);root.add(mesh);
+  const rig=(model.extras?.rig??{}) as CrabRig;
+  const legOf=weightOf(geometry,'_leg'),weightAt=weightOf(geometry,'_legw');
+  const positions=geometry.getAttribute('position');
+  // Tip of each limb (largest _legw) gives its forward lever about the hip's vertical axis.
+  const tips=new Map<number,{w:number;z:number;x:number;index:number}>();
+  for(let i=0;i<positions.count;i++){
+    const k=Math.round(legOf(i)),w=weightAt(i);if(!k)continue;
+    const best=tips.get(k);if(!best||w>best.w)tips.set(k,{w,z:positions.getZ(i),x:positions.getX(i),index:i});
+  }
+  const lever=(k:number)=>Math.max(.05,Math.abs((tips.get(k)?.z??0)-(rig[String(k)]?.hip[2]??0)));
+  const reference=lever(3);
+  const amplitude=(k:number)=>CRAB_SWING*reference/lever(k);
+  root.userData.crabStride=2*CRAB_SWING*reference/CRAB_DUTY;
+  root.userData.groundY=(model.extras?.ground_y as number|undefined)??geometry.boundingBox?.min.y;
+  const uniforms={reefTime:uniform(0),reefWalk:uniform(.05),reefGait:uniform(1)};
+  // Per-leg ground correction (rad about the hip hinge, + lowers), set each frame by the walker so every foot
+  // meets the sand under it even where the sand is not flat.
+  const feet=new Map(CRAB_LIMBS.filter(k=>Math.abs(k)>1).map(k=>[k,uniform(0)]));
+  const {reefTime,reefWalk,reefGait}=uniforms,p=positionGeometry as any;
+  const leg=attribute('_leg','float'),w=attribute('_legw','float');
+  /** Knee, lift and swing angles of limb k (CPU mirror of the shader below). */
+  const angles=(k:number,walk:number,t:number,gait:number):[number,number,number]=>{
+    const side=Math.sign(k);
+    if(Math.abs(k)===1){
+      const phase=k>0?0:1.9;
+      return [.06*Math.sin(t*.83+phase),(-.03+.05*Math.sin(t*.41+phase))*gait,side*.05*Math.sin(t*.57+phase)*gait];
+    }
+    const u=walk+(CRAB_GROUP_A.has(k)?0:.5),f=u-Math.floor(u),A=amplitude(k);
+    const foot=feet.get(k)!.value;
+    if(f<CRAB_DUTY)return [0,foot,side*A*(1-2*f/CRAB_DUTY)*gait];
+    const s=(f-CRAB_DUTY)/(1-CRAB_DUTY),e=Math.sin(Math.PI*s)*gait;
+    return [CRAB_KNEE*e,CRAB_LIFT*e+foot,side*(-A+2*A*s*s*(3-2*s))*gait];
+  };
+  let hip:any=vec3(0,0,0),knee:any=vec3(0,0,0),axis:any=vec3(0,0,0),kneeAngle:any=float(0),liftAngle:any=float(0),swingAngle:any=float(0);
+  for(const k of CRAB_LIMBS){
+    const r=rig[String(k)];if(!r)continue;
+    const mask=float(1).sub(step(.5,abs(leg.sub(k)))),side=Math.sign(k);
+    hip=hip.add(vec3(...r.hip as V3).mul(mask));knee=knee.add(vec3(...r.knee as V3).mul(mask));axis=axis.add(vec3(...r.axis as V3).mul(mask));
+    let kn:any,li:any,sw:any;
+    if(Math.abs(k)===1){
+      const phase=k>0?0:1.9;
+      kn=sin(reefTime.mul(.83).add(phase)).mul(.06);
+      li=float(-.03).add(sin(reefTime.mul(.41).add(phase)).mul(.05)).mul(reefGait);
+      sw=sin(reefTime.mul(.57).add(phase)).mul(.05*side).mul(reefGait);
+    }else{
+      const A=amplitude(k),f=fract(reefWalk.add(CRAB_GROUP_A.has(k)?0:.5));
+      const lifted=step(CRAB_DUTY,f),s=clamp(f.sub(CRAB_DUTY).div(1-CRAB_DUTY),0,1);
+      const e=sin(s.mul(Math.PI)).mul(lifted).mul(reefGait);
+      kn=e.mul(CRAB_KNEE);li=e.mul(CRAB_LIFT).add(feet.get(k)!);
+      const planted=float(1).sub(f.mul(2/CRAB_DUTY)).mul(A),swinging=s.mul(s).mul(float(3).sub(s.mul(2))).mul(2*A).sub(A);
+      sw=tslMix(planted,swinging,lifted).mul(side).mul(reefGait);
+    }
+    kneeAngle=kneeAngle.add(kn.mul(mask));liftAngle=liftAngle.add(li.mul(mask));swingAngle=swingAngle.add(sw.mul(mask));
+  }
+  const outer=step(.5,w);
+  let v:any=rotAxis(p.sub(knee),axis,kneeAngle.mul(outer)).add(knee);
+  v=rotAxis(v.sub(hip),axis,liftAngle).add(hip);
+  v=rotY(v.sub(hip),swingAngle).add(hip);
+  const H=new THREE.Vector3(),K=new THREE.Vector3(),X=new THREE.Vector3();
+  const sample:ModelSample=(q,t,i)=>{
+    const k=Math.round(legOf(i)),r=rig[String(k)];if(!k||!r)return q.clone();
+    const [kn,li,sw]=angles(k,uniforms.reefWalk.value,t,uniforms.reefGait.value);
+    H.fromArray(r.hip);K.fromArray(r.knee);X.fromArray(r.axis);
+    const out=q.clone();
+    if(weightAt(i)>=.5)out.sub(K).applyAxisAngle(X,kn).add(K);
+    return out.sub(H).applyAxisAngle(X,li).applyAxisAngle(AXIS_Y,sw).add(H);
+  };
+  root.userData.crabFeet={mesh,sample,feet,
+    tips:[...feet.keys()].map(k=>{const r=rig[String(k)],tip=tips.get(k)!;
+      return {k,index:tip.index,lever:Math.max(.05,Math.hypot(tip.x-(r?.hip[0]??0),tip.z-(r?.hip[2]??0)))};})};
+  return {root,anim:deform(mesh,'crab-legs',v,uniforms,[.09,.09,.09],sample)};
+}
+
 /** Fish with baked weights: `_tail` (0 at the head, 1 at the caudal fin) drives the body wave, so
  * rigid parts (a cowfish carapace, a sunfish body) stay rigid; `_fin` (0 at the root, 1 at the tip)
  * drives fin motion. Fin kinds: `pectoral` (paddles outward from rest and back, never into the
@@ -1549,8 +1687,13 @@ function weightedFish(model:CreatureModel):Built{
   geometry.computeBoundingBox();
   const {min,max}=geometry.boundingBox!,length=max.x-min.x;
   const hasFin=!!geometry.getAttribute('_fin'),hasTail=!!geometry.getAttribute('_tail');
+  // Pufferfish: `_puffoff` is the full-inflation offset (puffed = position + _puffoff * reefPuff).
+  const puffAttr=geometry.getAttribute('_puffoff') as THREE.BufferAttribute|undefined;
+  let puffReach=0;const puffUniform=uniform(0);
+  if(puffAttr)for(let i=0;i<puffAttr.count;i++)puffReach=Math.max(puffReach,Math.hypot(puffAttr.getX(i),puffAttr.getY(i),puffAttr.getZ(i)));
   const uniforms={reefTime:uniform(0),reefFrequency:uniform(frequency),reefAmplitude:uniform(amplitude*length),
-    reefHead:uniform(max.x),reefLength:uniform(length),reefTurn:uniform(0),reefFin:uniform(fins.amplitude),reefWave:uniform(3)};
+    reefHead:uniform(max.x),reefLength:uniform(length),reefTurn:uniform(0),reefFin:uniform(fins.amplitude),reefWave:uniform(3),
+    ...(puffAttr?{reefPuff:puffUniform}:{})};
   const {reefTime,reefFrequency,reefAmplitude,reefHead,reefLength,reefTurn,reefFin,reefWave}=uniforms,p=positionGeometry as any;
   const along=clamp(reefHead.sub(p.x).div(reefLength),0,1);
   const tail=hasTail?attribute('_tail','float'):tslMax(0,along.sub(.45).div(.55));
@@ -1568,12 +1711,15 @@ function weightedFish(model:CreatureModel):Built{
     const out=float(.5).add(float(.5).mul(sin(finPhase)));
     finMove=vec3(w.mul(reefFin).mul(-.5).mul(cos(finPhase)),0,side.mul(w).mul(reefFin).mul(out));
   }
-  const vertex=p.add(vec3(0,0,wave)).add(finMove);
+  let vertex=p.add(vec3(0,0,wave)).add(finMove);
+  if(puffAttr)vertex=vertex.add(attribute('_puffoff','vec3').mul(puffUniform));
   const tailOf=weightOf(geometry,'_tail'),finOf=weightOf(geometry,'_fin');
   const sample:ModelSample=(q,t,i)=>{
     const al=clamp01((max.x-q.x)/length),tl=hasTail?tailOf(i):Math.max(0,(al-.45)/.55),b=tl*tl;
     const out=q.clone();
     out.z+=uniforms.reefAmplitude.value*b*(.72+.28*smooth(-.5,.8,Math.sin(t*.63)))*Math.sin(t*frequency-uniforms.reefWave.value*al)+uniforms.reefTurn.value*length*b;
+    const puff=puffAttr?puffUniform.value:0;
+    if(puffAttr&&puff&&i!==undefined)out.set(out.x+puff*puffAttr.getX(i),out.y+puff*puffAttr.getY(i),out.z+puff*puffAttr.getZ(i));
     const ww=Math.abs(finOf(i));if(!ww)return out;
     const A=uniforms.reefFin.value,ph=t*fins.frequency,sd=Math.sign(q.z);
     if(fins.kind==='tall')out.z+=Math.sign(q.y)*ww*A*Math.sin(ph-ww*.6);
@@ -1581,7 +1727,7 @@ function weightedFish(model:CreatureModel):Built{
     else{out.x+=-.5*ww*A*Math.cos(ph);out.z+=sd*ww*A*(.5+.5*Math.sin(ph));}
     return out;
   };
-  const pad=fins.amplitude+.02;
+  const pad=fins.amplitude+.02+puffReach;
   return {root,anim:deform(mesh,'body-wave',vertex,uniforms,[pad,pad,amplitude*length+.05+pad],sample)};
 }
 
@@ -1599,6 +1745,7 @@ function modelCreature(model:CreatureModel|undefined):Built|null{
     case 'jelly':built=jellyModel(model);break;
     case 'octopus':built=octopusModel(model);break;
     case 'submarine':built=submarineModel(model);break;
+    case 'crab':built=crabModel(model);break;
   }
   built.root.userData.skin??=spec.skin??'matte';
   built.root.userData.model=spec.file;
@@ -1658,6 +1805,8 @@ const LIFE:Record<string,Life>={
   letterboxd:{look:.2,turn:.3},
   purchase:{turn:.2},
   submarine:{turn:.12},
+  // Pufferfish: slow, fin-driven hovering by the reef; looks around and picks at the sand.
+  aisafety:{wave:3.4,yaw:.04,look:.3,nibble:.22,turn:.32},
 };
 
 export function buildAquarium(models:CreatureModels=new Map()){
@@ -2332,6 +2481,10 @@ export function buildAquarium(models:CreatureModels=new Map()){
         if(life.stroke)c.stroke=life.stroke;
       }
     }
+    b.root.traverse(node=>{
+      const puff=(node.userData.motion as {uniforms:MotionUniforms}|undefined)?.uniforms.reefPuff;
+      if(puff){(c.puffs??=[]).push(puff);c.puffLevel=0;}
+    });
     creatures.push(c);
     hits.push({object:proxy,label,visual});
     (proxy.userData as {key:string}).key=key;
@@ -2386,6 +2539,97 @@ export function buildAquarium(models:CreatureModels=new Map()){
     const a=t*.19-.055*Math.cos(phase)-.011*Math.sin(2*phase);
     point.set(30 * Math.sin(a), 24 + 2.4 * Math.sin(a * 2), 26 * Math.cos(a));
   });
+  /** Sand height under (x, z): the seabed and sand pads only (props, stone and coral are not ground), sampled on
+   * a half-unit grid and read bilinearly. The samples reset whenever a ground surface changes (the reef rock
+   * reshapes the seabed after this scene is built), so the walker always follows the sand on screen. */
+  const groundRay=new THREE.Raycaster() as THREE.Raycaster&{firstHitOnly?:boolean};groundRay.firstHitOnly=true;
+  const groundCache=new Map<number,number>(),groundDown=new THREE.Vector3(0,-1,0),groundProbe=new THREE.Vector3();
+  let groundKey='',groundMeshes:THREE.Mesh[]=[];
+  const shown=(object:THREE.Object3D)=>{for(let o:THREE.Object3D|null=object;o;o=o.parent)if(!o.visible)return false;return true;};
+  const refreshGround=()=>{
+    const list=['seabed','reef-sand-pad','sand-bank'].map(name=>scene.getObjectByName(name) as THREE.Mesh|undefined)
+      .filter((mesh):mesh is THREE.Mesh=>!!mesh?.isMesh&&shown(mesh));
+    const key=list.map(mesh=>`${mesh.uuid}:${mesh.geometry.uuid}:${(mesh.geometry.getAttribute("position") as THREE.BufferAttribute).version}`).join('|');
+    if(key!==groundKey){groundKey=key;groundMeshes=list;groundCache.clear();scene.updateMatrixWorld(true);}
+  };
+  const GROUND_CELL=.5;
+  const groundSample=(i:number,j:number)=>{
+    const id=(i+4096)*8192+(j+4096);let height=groundCache.get(id);
+    if(height===undefined){
+      groundProbe.set(i*GROUND_CELL,80,j*GROUND_CELL);groundRay.set(groundProbe,groundDown);
+      height=groundRay.intersectObjects(groundMeshes,false)[0]?.point.y??0;groundCache.set(id,height);
+    }
+    return height;
+  };
+  const groundAt=(x:number,z:number)=>{
+    const fx=x/GROUND_CELL,fz=z/GROUND_CELL,i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j;
+    return (groundSample(i,j)*(1-u)+groundSample(i+1,j)*u)*(1-v)+(groundSample(i,j+1)*(1-u)+groundSample(i+1,j+1)*u)*v;
+  };
+  /** The king crab, the reef's seabed walker: a slow loop on the open sand north-east of the reef, in view of the
+   * home camera and at least 3 units (more than half its leg span) from the wreck, rocks, coral, seagrass and every
+   * piece of scene dressing (loop chosen by searching the dressing layout). Closed form in t: distance walked s(t)
+   * eases into every start and stop and pauses for a few seconds after each stretch; the gait clock is
+   * s / stride, so planted feet never skate, and every pause lands where both tripods have all feet down.
+   * Height, pitch and roll follow the sand under the legs. */
+  const CRAB_LOOP={cx:28.63,cz:-30.29,ax:6.75,az:6.97,phi:2.35,lobe:.11},CRAB_SPEED=.5,CRAB_RAMP=1.2,CRAB_PAUSE=3.5,CRAB_STRETCH=16;
+  const crabWalker=(b:Built)=>{
+    const N=1440,points:THREE.Vector3[]=[],arc=[0];
+    for(let i=0;i<=N;i++){
+      const th=i/N*Math.PI*2;
+      const lx=CRAB_LOOP.ax*Math.cos(th)+CRAB_LOOP.lobe*Math.sin(2*th),lz=CRAB_LOOP.az*Math.sin(th),c=Math.cos(CRAB_LOOP.phi),sn=Math.sin(CRAB_LOOP.phi);
+      points.push(new THREE.Vector3(CRAB_LOOP.cx+lx*c-lz*sn,0,CRAB_LOOP.cz+lx*sn+lz*c));
+      if(i)arc.push(arc[i-1]+points[i].distanceTo(points[i-1]));
+    }
+    const loop=arc[N];
+    const pointAt=(s:number,out:THREE.Vector3)=>{
+      s=((s%loop)+loop)%loop;let lo=0,hi=N;
+      while(hi-lo>1){const mid=(lo+hi)>>1;if(arc[mid]<=s)lo=mid;else hi=mid;}
+      return out.lerpVectors(points[lo],points[hi],(s-arc[lo])/Math.max(1e-6,arc[hi]-arc[lo]));
+    };
+    const walks:THREE.UniformNode<number>[]=[];
+    b.root.traverse(node=>{const u=(node.userData.motion as {uniforms:MotionUniforms}|undefined)?.uniforms.reefWalk;if(u)walks.push(u);});
+    // Set on the first call, once `add` has scaled the animal: stride and foot level in world units.
+    let stride=0,stretch=0,walking=0,period=0,footY=0;
+    const ease=(x:number)=>CRAB_SPEED*CRAB_RAMP*(x*x*x-x*x*x*x/2);
+    const distance=(t:number)=>{
+      const k=Math.floor(t/period),tau=t-k*period;
+      const s=tau<CRAB_RAMP?ease(tau/CRAB_RAMP):tau<walking-CRAB_RAMP?CRAB_SPEED*(tau-CRAB_RAMP/2)
+        :tau<walking?stretch-ease((walking-tau)/CRAB_RAMP):stretch;
+      return k*stretch+s;
+    };
+    const here=new THREE.Vector3(),ahead=new THREE.Vector3(),behind=new THREE.Vector3(),rest=new THREE.Vector3();
+    return (holder:THREE.Group,t:number)=>{
+      if(!period){
+        holder.position.set(0,0,0);holder.rotation.set(0,0,0);holder.updateMatrixWorld(true);
+        footY=new THREE.Box3().setFromObject(b.root,true).min.y;
+        stride=((b.root.userData.crabStride as number|undefined)??.22)*b.root.scale.x;
+        // Each stretch is a whole number of half strides, so every stop falls in a both-tripods-down window.
+        stretch=Math.max(1,Math.round(CRAB_SPEED*CRAB_STRETCH/(stride/2)))*stride/2;
+        walking=stretch/CRAB_SPEED+CRAB_RAMP;period=walking+CRAB_PAUSE;
+      }
+      refreshGround();
+      const s=distance(Math.max(0,t));
+      pointAt(s,here);pointAt(s+.6,ahead);pointAt(s-.6,behind);
+      const hx=ahead.x-behind.x,hz=ahead.z-behind.z,h=Math.hypot(hx,hz)||1,fx=hx/h,fz=hz/h,rx=-fz,rz=fx;
+      const F=1.5,W=1.9;
+      const hF=groundAt(here.x+fx*F,here.z+fz*F),hB=groundAt(here.x-fx*F,here.z-fz*F);
+      const hR=groundAt(here.x+rx*W,here.z+rz*W),hL=groundAt(here.x-rx*W,here.z-rz*W);
+      holder.position.set(here.x,(hF+hB+hR+hL)/4-footY+.02,here.z);
+      holder.rotation.set(-Math.atan2(hR-hL,2*W),Math.atan2(-fz,fx),Math.atan2(hF-hB,2*F),'YXZ');
+      for(const u of walks)u.value=s/stride+.05;
+      // Each foot meets the sand under it: one small hip-hinge correction per leg from its posed tip height.
+      const feet=b.root.userData.crabFeet as {mesh:THREE.Mesh;sample:ModelSample;feet:Map<number,THREE.UniformNode<number>>;tips:{k:number;index:number;lever:number}[]}|undefined;
+      if(feet){
+        holder.updateMatrixWorld(true);
+        const position=feet.mesh.geometry.getAttribute('position'),scale=b.root.scale.x,clock=t+'kotc'.length*.37;
+        for(const u of feet.feet.values())u.value=0;
+        for(const tip of feet.tips){
+          const q=feet.sample(rest.fromBufferAttribute(position,tip.index),clock,tip.index).applyMatrix4(feet.mesh.matrixWorld);
+          feet.feet.get(tip.k)!.value=THREE.MathUtils.clamp((q.y-groundAt(q.x,q.z))/(tip.lever*scale),-.3,.3);
+        }
+      }
+    };
+  };
   // Sizes approximate adult animals in meters: length for fish, wingspan for the ray, and bell diameter for the jelly.
   if(classicSwim){
   const wanted: [keyof typeof names, () => Built, number, ReturnType<typeof orbit>][] = [
@@ -2408,6 +2652,7 @@ export function buildAquarium(models:CreatureModels=new Map()){
     ['singapore', napoleonWrasse, 2.05, orbit(16.7,8.9,-.15,4.5,{bob:1.3,clearWreck:true})],
     ['nbawins', triggerfish, 0.56, orbit(16.0,4.9,.21,3.45,{bob:1.6,clearWreck:true})],
     ['macropad', clownfish, 0.15, patrol(4,3.5,41,1.25,1.1,.3,.52,.55)],
+    ['aisafety', pufferfish, 0.4, patrol(34,6.5,-2,2.4,2.2,.5,.2,1.9)],
   ];
   for (const [id,make,size,move] of wanted) add(id,creature(id,make),size,label(id),move);
 
@@ -2692,6 +2937,8 @@ export function buildAquarium(models:CreatureModels=new Map()){
     ['nbawins', triggerfish, 0.56, wander({x:25.6,y:9,z:-17.5,ax:4,az:4,ay:1.3,speed:.26,seed:3.45,dart:.8,rMin:29.5})],
     // Clownfish: never strays far from its anemone; quick darts and hovers.
     ['macropad', clownfish, 0.15, wander({x:4,y:3.5,z:41,ax:1.25,az:1.1,ay:.3,speed:.5,seed:.55,dart:.85,maxPitch:.4})],
+    // Pufferfish: hovers off the reef's sunny flank, slow and fin-driven, with short darts.
+    ['aisafety', pufferfish, 0.4, wander({x:34,y:6.5,z:-2,ax:2.6,az:2.4,ay:.6,speed:.2,seed:1.9,dart:.75,rMin:31,maxPitch:.35})],
   ];
   for (const [id,make,size,move] of wanted) add(id,creature(id,make),size,label(id),move);
 
@@ -2728,6 +2975,10 @@ export function buildAquarium(models:CreatureModels=new Map()){
     },{maxPitch:.4,maxBank:.2,turnPath:(t,p)=>leader(t-lag,p),turnChange:ANIM},gait));
   }
   }
+
+  // King crab: the reef's first seabed walker (same route in every motion mode).
+  const crab=creature('kotc',kingCrab);
+  add('kotc',crab,1.8,label('kotc'),crabWalker(crab)).holder.userData.walker=true;
 
   // ---- hover handling and per-frame update
   /** Where the camera was at the last render: hovered animals turn a little toward it. */
@@ -2798,7 +3049,8 @@ export function buildAquarium(models:CreatureModels=new Map()){
     for(const c of creatures){
       c.move(t);
       if(motionTrace)motionTrace.set(c.key,{raw:c.holder.position.toArray(),cleared:[0,0,0],final:[0,0,0]});
-      if(routeClearance)routeClearance(c.holder,c.radius);
+      // Walkers keep to the sand themselves; the swimmers' clearance fields only ever lift.
+      if(routeClearance&&!c.holder.userData.walker)routeClearance(c.holder,c.radius);
       if(motionTrace)motionTrace.get(c.key)!.cleared=c.holder.position.toArray();
       const gait=c.gait;
       c.anim(c.key==='purchase'?t:(gait?gait.clock(t):t)+c.key.length*.37);
@@ -2815,6 +3067,13 @@ export function buildAquarium(models:CreatureModels=new Map()){
       }
       c.hover+=((c.key===hoverKey||c.key.startsWith('engineering-')&&hoverKey?.startsWith('engineering')?1:0)-c.hover)*response;
       if(c.life)live(c,t,moving,turnResponse);
+      // Pufferfish inflate over ~0.4 s while hovered or selected and deflate after; when time is still (pause,
+      // calm water, reduced motion) the change is instant instead of animated.
+      if(c.puffs){
+        const goal=c.key===hoverKey?1:0,level=c.puffLevel??0;
+        c.puffLevel=moving?level+THREE.MathUtils.clamp(goal-level,-delta/PUFF_TIME,delta/PUFF_TIME):goal;
+        const eased=smooth(0,1,c.puffLevel);for(const u of c.puffs)u.value=eased;
+      }
       // Selection preserves anatomical scale and the broad, soft skin response; sardines also flash
       // silver as they roll through a turn.
       const f=c.flash??0;
@@ -2831,7 +3090,8 @@ export function buildAquarium(models:CreatureModels=new Map()){
       separation.subVectors(b.holder.position,a.holder.position);
       const d=separation.length();
       if(d>=need||d<1e-4)continue;
-      const small=a.radius<b.radius?a:b;
+      // A walker on the sand is never pushed; anything that comes close gives way to it.
+      const small=a.holder.userData.walker?b:b.holder.userData.walker?a:a.radius<b.radius?a:b;
       separation.multiplyScalar((small===b?1:-1)*(need-d)/d);
       small.holder.position.add(separation);
       // `settled`: the body already had its soft lift this frame; only a push below the floor is corrected.

@@ -76,4 +76,12 @@ export const projectBriefs: Record<string, { summary: string; flow: string[] }> 
     summary: 'Eight projects show how I used CAD and 3D printing to design parts and test how they fit or move. The collection ranges from an RC car chassis to a geared clock and fabrication experiments.',
     flow: ['Design the part in CAD', 'Prototype and check fit', 'Refine for fabrication'],
   },
+  aisafety: {
+    summary: 'Compares what frontier AI companies’ safety reports say about AI risk: which risks each company covers, which it leaves out and how that changes over time, with a plain-English search over every report.',
+    flow: ['Split the reports into passages', 'Match each report to its model', 'Label each passage with a risk category', 'Compare coverage and search'],
+  },
+  kotc: {
+    summary: 'An original basketball roguelike in Godot with animal athletes. The current prototype is a 3v3 half-court chimp scrimmage played to 11.',
+    flow: ['Pass to take control of a teammate', 'Call screens, box out, steal, block and dunk', 'First to 11 with ones and twos'],
+  },
 };

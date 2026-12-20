@@ -1,7 +1,13 @@
 
 import realmPlanner from './assets/realm-planner.png';
-import realmGawain from './assets/realm-gawain.png';
+import realmGawain from './assets/realm-gawain-idle.png';
 import realmGawainCombat from './assets/realm-gawain-combat.png';
+import realmGawainAbility from './assets/realm-gawain-ability.png';
+import aiSafetyCoverage from './assets/aisafety-coverage-heatmap.png';
+import aiSafetyBreadth from './assets/aisafety-breadth-trends.png';
+import kotcAttack from './assets/kotc-three-attack.jpg';
+import kotcDunk from './assets/kotc-three-dunk.jpg';
+import kotcSheet from './assets/kotc-chimp-animation-sheet.jpg';
 
 export type Category = 'Data Science & ML' | 'Software & AI' | 'Hardware' | 'Engineering';
 export type Project = {
@@ -83,6 +89,8 @@ export const projects: Project[] = [
   { id:'skillissue', name:'Skill Issue', category:'Software & AI', description:'HackPSU Fall 2026 team project: a 2v2 split-screen shooter where two phones control one shared character, one to move and one to aim. I built the shared character, combat systems, main map and noir art direction.', tools:['Godot 4.7','GDScript','Expo / React Native','Next.js'], link:git+'SkillIssue', status:'Hackathon · team of five', color:'#d6d9e0' },
   { id:'macropad', name:'Pluto12 Macropad', category:'Hardware', description:'Custom QMK firmware and Windows shortcuts for the Penn State IEEE Pluto12 macropad: 11 buttons, a volume knob, media controls and app launchers.', tools:['Firmware','Hardware','Customization'], link:git+'pluto12-macropad', color:'#ffbd86' },
   { id:'engineering', name:'Engineering Portfolio', category:'Engineering', description:'A collection of earlier CAD and mechanical-design work, including a Formula SAE nose cone, bearing, carabiner, Zen Garden table, and 3D-printed mechanisms.', tools:['CAD','SolidWorks','Fusion 360','3D printing'], status:'Collection', color:'#d9c2a4' },
+  { id:'aisafety', name:'AI Safety Transparency', category:'Data Science & ML', description:'DS 320 team project: combines frontier AI labs’ safety reports with the MIT AI Risk Repository, Epoch AI model data and independent evaluations to compare which risks each company reports, with a searchable demo website.', tools:['Python','NLP','Embeddings','GitHub Pages'], link:git+'AI-Safety-Transparency', status:'Team project · DS 320', color:'#9fd3c7' },
+  { id:'kotc', name:'King of the Court', category:'Software & AI', description:'An original basketball roguelike with anthropomorphic animal athletes, built in Godot. The current prototype is a 3v3 half-court chimp scrimmage played to 11.', tools:['Godot 4.7','GDScript','Blender'], link:git+'King-Of-The-Court', status:'Early prototype · In development', color:'#e8955a' },
 ];
 
 export const engineeringWorks = [
@@ -121,9 +129,10 @@ export const projectDetails: Record<string, ProjectDetails> = {
     graphics:{
       overview:[
         {kind:'gallery',title:'Current character art · Gawain',images:[
-          {src:realmGawain,alt:'Gawain in moss-covered armor, resting his arm on a wooden shield with an axe over his shoulder.',caption:'Idle artwork'},
-          {src:realmGawainCombat,alt:'Gawain in moss-covered armor holding his wooden shield in front of him.',caption:'Combat artwork'},
-        ],note:'Gawain’s idle and combat artwork from the current game.'},
+          {src:realmGawain,alt:'Gawain in a moss-green cloak and banded armor, standing with a hand axe and a wooden kite shield.',caption:'Idle'},
+          {src:realmGawainCombat,alt:'Gawain crouched in a combat stance, raising his wooden kite shield.',caption:'Combat stance'},
+          {src:realmGawainAbility,alt:'Gawain swinging his axe in a wide golden arc.',caption:'Ability'},
+        ],note:'Frames from Gawain’s current in-game sprite sheets.'},
         {kind:'cards',title:'Your choices between battles',items:[
         {title:'Recruit',text:'Buy a hero from the shop, keep them on the bench, or put them straight onto the board.'},
         {title:'Build',text:'Look for heroes whose house and class traits work together. Give equipment to the units that can use it.'},
@@ -1199,5 +1208,112 @@ export const projectDetails: Record<string, ProjectDetails> = {
     chart:{kind:'shelf',title:'Engineering work',items:engineeringWorks,note:'Eight CAD and fabrication projects.'},
     findings:[],
     repoNote:'This collection groups eight CAD and fabrication projects.',
+  },
+
+  aisafety: {
+    kicker:'DS 320 term project · December 2026',
+    tagline:'What do frontier AI labs report about AI risk?',
+    overview:[
+      'AI companies publish long safety reports when they release new models, but each company writes them differently, so they are hard to compare.',
+      'This project combines those reports with the MIT AI Risk Repository, Epoch AI’s model database and reports from independent evaluators. It shows which risks each company reports on, which it leaves out, and how that changes over time, and it lets anyone search what every report says about a specific risk.',
+    ],
+    question:'Which AI risks does each company’s safety report actually cover, and how does that compare across companies, over time and with independent evaluators?',
+    data:[
+      '25 company safety reports (Anthropic, OpenAI, Google DeepMind, Meta, Moonshot) and 9 independent evaluator reports (METR, UK AISI, US CAISI and others).',
+      'The MIT AI Risk Repository (version 4): 24 risk categories and 1,507 labeled example risks.',
+      'Epoch AI model data: release date, open or closed weights and a capability score for each model.',
+      '34 documents in total, about 2,900 PDF pages plus 7 web pages, split into 6,934 passages.',
+    ],
+    stats:[{label:'Reports',value:'34'},{label:'Models',value:'23'},{label:'Passages',value:'6,934'},{label:'Risk categories',value:'24'}],
+    tools:['Python','Sentence embeddings (all-MiniLM-L6-v2)','Fuzzy entity matching','GitHub Pages'],
+    method:[
+      {title:'Split the reports',text:'Each PDF or web page is broken into paragraph-sized passages, keeping page numbers and removing tables of contents and reference lists.'},
+      {title:'Match reports to models',text:'Fuzzy name matching within the same company, with a date check, links each report to its model in Epoch. All 34 reports matched.'},
+      {title:'Label each passage',text:'Three methods (nearest MIT example risks, closest category definition and keywords) are combined by a small model trained on MIT’s labeled examples. Passages not about risk are labeled “unmapped”.'},
+      {title:'Combine everything',text:'One table with each passage’s company, model, page, risk category, release date, capability score and whether it reports a measured result or a claim.'},
+      {title:'Search and website',text:'A plain-English search over every passage, and a website with the coverage grid, cited summaries, incidents and a reading list.'},
+    ],
+    graphics:{
+      overview:[{kind:'image',title:'Which risks each model’s report covers',src:aiSafetyCoverage,
+        alt:'Heatmap with one row for each of 23 models from Anthropic, Google DeepMind, Meta AI, Moonshot and OpenAI, labeled with the report month, and one column for each of the 24 MIT risk subdomains. Darker blue cells mean a larger share of that model’s risk passages; small dots mark subdomains not found in the public report.',
+        note:'Share of each model’s risk passages by MIT risk subdomain. A dot means not found in the public report, not that the company never tested for that risk.'}],
+      method:[{kind:'steps',title:'From reports to a searchable coverage grid',steps:[
+        'Split the reports into passages','Match each report to its model','Label each passage with a risk category','Combine everything in one table','Search and website',
+      ]}],
+    },
+    chart:{kind:'image',title:'Breadth of risk coverage',src:aiSafetyBreadth,
+      alt:'Two scatter plots of how many of the 24 MIT risk subdomains each model’s safety documentation covers, from 1 to 18: on the left against report date from April 2025 to late 2026, on the right against the Epoch Capabilities Index. Closed-weight models are blue circles; the open-weight Kimi models are orange squares near the bottom.',
+      note:'Reports for closed-weight models cover 12.4 of the 24 categories on average; the open-weight Kimi reports cover 6.0.'},
+    findings:[
+      'The combined labeler scored 0.534 macro-F1 on MIT’s example risks, against 0.496 for the best single method (random guessing is about 0.04).',
+      'Reports for closed-weight models cover 12.4 of the 24 risk categories on average; the open-weight Kimi reports cover 6.0.',
+      'Longer reports cover more risks: Google’s short Gemini 3 cards cover 1 to 6 categories, while its 217-page Gemini 4 Argon report covers 15.',
+      'Of 47 apparent gaps, only 23 held up after a second keyword and similarity search; the rest were labeling mistakes.',
+      'METR’s reports on GPT-5 and o3 spend 71–76% of their risk discussion on autonomy and AI research risks, against 34–36% in OpenAI’s own reports.',
+    ],
+    limits:[
+      'Accuracy numbers come from MIT’s examples, not a hand check of the reports themselves.',
+      'Some categories are often mislabeled, such as model welfare and some cybersecurity tests.',
+      '“Not found” only means not in the public report; it does not mean the company didn’t test for that risk.',
+      'Coverage has not clearly grown over time, but with only 23 models this is weak evidence.',
+    ],
+    files:[
+      {path:'pipeline/',text:'the working project: code, results, figures and instructions'},
+      {path:'docs/',text:'the project website, built from the pipeline’s results and served with GitHub Pages'},
+      {path:'scripts/collect.py, data/',text:'an earlier data-collection script that finds candidate report links'},
+      {path:'Website (working demo)',text:'shlok1808.github.io/AI-Safety-Transparency: coverage by company, cited summaries, plain-English search, incidents and further reading'},
+    ],
+    credit:'Team project with Shlok Channawar, Adam Kungl, Adam Ul Haque Sayed, Michael McCarey, Nihal Ravindra and Victor Deni.',
+  },
+
+  kotc: {
+    kicker:'Game development · Early prototype',
+    tagline:'A basketball roguelike with animal athletes.',
+    overview:[
+      'An original single-player basketball roguelike in Godot, featuring anthropomorphic animal athletes, real-time half-court basketball, randomized progression and team-building synergies. “Run It Back” is the in-game working title.',
+      'Development starts small on purpose: one chimp, one ball and a half-court, expanding only once the core basketball feels good. The current build is a continuous 3v3 chimp scrimmage played to 11.',
+    ],
+    question:'Can basketball itself stay mechanically satisfying while a roguelike layer adds recruitment, synergies and branching character development?',
+    data:[
+      'Half-court rules: first to 11 with ones and twos, a 14-second possession clock, and clearing the arc after a defensive rebound.',
+      'Pass to take control of a teammate; call screens, box out, steal, block and dunk, with keyboard and controller support.',
+      'The chimp is drawn as comic-style whole-body drawings on a 3D court, driven by a 15-bone camera-facing skeleton.',
+    ],
+    stats:[{label:'Engine',value:'Godot 4.7.2'},{label:'Format',value:'3v3 half-court'},{label:'Game to',value:'11'},{label:'Status',value:'Early prototype'}],
+    tools:['Godot 4.7.2','GDScript','Blender','Automated Godot test scripts'],
+    labels:{question:'Design goal',data:'What is in the prototype',method:'Building and testing',findings:'Current prototype',limits:'Still in development',files:'Explore the repository'},
+    tabs:{results:'Gameplay & progress'},
+    method:[
+      {title:'Start small',text:'One chimp, one ball and a half-court, expanding only once the core basketball feels good.'},
+      {title:'Comic-style animation',text:'Whole-body comic-style drawings on a 3D court, driven by a 15-bone camera-facing skeleton.'},
+      {title:'Automated checks',text:'Godot scripts check movement, shots, dunk clearance, rules and full scripted games.'},
+    ],
+    graphics:{
+      overview:[{kind:'image',title:'The 3v3 chimp scrimmage',src:kotcAttack,
+        alt:'In-game screenshot of a 3v3 half-court scrimmage on an outdoor court beside a river and waterfall: six chimp players numbered 20, Blue in dark jerseys and Red in orange. The Blue ball handler sets up at the top of the key; the screen shows Blue ball, a 14-second possession clock, a 0–0 score and the controller buttons along the bottom.',
+        note:'The current build: a continuous 3v3 chimp scrimmage played to 11.'}],
+    },
+    chart:{kind:'image',title:'On defense',src:kotcDunk,
+      alt:'In-game screenshot: a Red chimp dunks at the rim while the Blue players are spread across the half-court. The screen reads Open dunk, and the controller hints along the bottom show the defensive actions: guard, switch, steal, block and box out.',
+      note:'On defense the controls switch to guard, steal, block and box out.'},
+    extra:{kind:'image',title:'Chimp #20 animation sheet',src:kotcSheet,
+      alt:'Chimp #20 2D animation approval sheet titled Run It Back: a front, side and rear turnaround of the character, a large dribbling pose, and rows of frames for idle, walk, run, sprint, dribble moves, jumper, layups, dunk, pass, screen, defensive slide, steal, block, box out, rebound, landing and celebrate.',
+      note:'The approved 2D animation sheet for chimp #20.'},
+    findings:[
+      'Playable 3v3 scrimmage with passing, screens, help defense, rebounds and a possession clock.',
+      'Teammate and opponent AI run high screens, read mismatches and reset crowded second chances.',
+      'Automated Godot scripts check movement, shots, dunk clearance, rules and full scripted games.',
+    ],
+    limits:[
+      'Bot balance, difficulty and controller feel still need human playtesting.',
+      'Some poses still change abruptly and some proportions vary between drawings.',
+      'The roster, progression and roguelike systems are still being designed.',
+    ],
+    files:[
+      {path:'design/',text:'vision, gameplay, character roster, roguelike systems and roadmap documents'},
+      {path:'scripts/',text:'the Godot game scripts, including the 3v3 scrimmage, movement and the court camera'},
+      {path:'tests/gameplay/',text:'automated Godot test scripts, including full scripted games, rules and dunk clearance'},
+      {path:'development/HANDOFF.md',text:'the development log, with test results and open issues'},
+    ],
   },
 };

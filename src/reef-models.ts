@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
  * `?models=classic` keeps every procedural animal. A model that fails to load falls back to its
  * procedural animal. Compressed copies live in public/models/creatures (meshopt + quantized,
  * normals dropped: flat shading derives them on the GPU). */
-export type CreatureRig = 'fish' | 'finfish' | 'turtle' | 'manta' | 'manatee' | 'squid' | 'jelly' | 'octopus' | 'submarine';
+export type CreatureRig = 'fish' | 'finfish' | 'turtle' | 'manta' | 'manatee' | 'squid' | 'jelly' | 'octopus' | 'submarine' | 'crab';
 export type CreatureModelSpec = {
   file: string; rig: CreatureRig; scale?: number;
   /** Body wave for `fish`: [beat frequency, tail amplitude as a fraction of length, rigid head fraction]. */
@@ -48,12 +48,18 @@ export const CREATURE_MODELS: Record<string, CreatureModelSpec> = {
   archetypes: { file: 'cowfish_v1', rig: 'finfish', swim: [4.3, .061, 0], fins: { kind: 'pectoral', frequency: 6.2, amplitude: .04 } },
   nbawins: { file: 'triggerfish_v1', rig: 'finfish', swim: [3.6, .067, 0], fins: { kind: 'pectoral', frequency: 5.1, amplitude: .035 } },
   macropad: { file: 'clownfish_v1', rig: 'finfish', swim: [5.1, .078, 0], fins: { kind: 'pectoral', frequency: 7.4, amplitude: .04 } },
+  // Pufferfish: a `finfish` with a baked inflation offset (`_puffoff`); it puffs up while hovered (aquarium.ts).
+  aisafety: { file: 'pufferfish_v1', rig: 'finfish', swim: [2.6, .045, 0], fins: { kind: 'pectoral', frequency: 5.6, amplitude: .035 } },
+  // King crab: the reef's seabed walker. `_leg` / `_legw` plus the rig pivots in the root extras drive the legs.
+  kotc: { file: 'king_crab_v1', rig: 'crab' },
   // Swap a model by editing its entry (e.g. the newer tuna_v2 / mahi_v2 / sunfish_v2 / wrasse_v2 / cowfish_v2
   // files once approved: compress them into public/models/creatures first).
 };
 
 /** Baked parts of one model: float, non-quantized geometry in model units, keyed by node name. */
-export type CreatureModel = { spec: CreatureModelSpec; parts: Map<string, THREE.BufferGeometry> };
+export type CreatureModel = { spec: CreatureModelSpec; parts: Map<string, THREE.BufferGeometry>;
+  /** glTF extras of the model's root node (the crab's joint pivots `rig` and foot level `ground_y`). */
+  extras?: Record<string, unknown> };
 export type CreatureModels = Map<string, CreatureModel>;
 
 export const creatureModelsRequested = () =>
@@ -90,7 +96,9 @@ export function loadCreatureModels(): Promise<CreatureModels> {
       const parts = new Map<string, THREE.BufferGeometry>();
       gltf.scene.traverse(node => { if (node instanceof THREE.Mesh) parts.set(node.name, bake(node, gltf.scene)); });
       if (!parts.size) throw new Error('no meshes');
-      models.set(key, { spec, parts });
+      let extras: Record<string, unknown> | undefined;
+      gltf.scene.traverse(node => { if (!extras && node.userData && Object.keys(node.userData).length) extras = node.userData; });
+      models.set(key, { spec, parts, extras });
     } catch (error) {
       console.warn(`Creature model ${spec.file} unavailable; using the procedural ${key}.`, error);
     }
