@@ -6,3 +6,11 @@ dist
 dist/
 node_modules
 node_modules/
+
+# Local working material (kept on the PC, not published)
+assets-src/
+tools/
+.claude/
+CLAUDE.md
+start-dev.bat
+output/review/
