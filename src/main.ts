@@ -152,10 +152,10 @@ async function start() {
   const canvas = renderer.domElement; canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', 'Explore the reef. Arrow keys orbit, plus and minus zoom, J and K select animals, Enter opens a project, Home resets.');
   host.append(canvas);
-  const camera = new THREE.PerspectiveCamera(43, 1, .15, 240);
+  const camera = new THREE.PerspectiveCamera(43, 1, .15, 360);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = .065; controls.enablePan = false;
-  controls.minDistance = 39; controls.maxDistance = 145;
+  controls.minDistance = 39; controls.maxDistance = 205;
   controls.minPolarAngle = .42; controls.maxPolarAngle = Math.PI * .46;
   controls.rotateSpeed = .6; controls.zoomSpeed = .65;
   let tween: { start: number; from: THREE.Vector3; targetFrom: THREE.Vector3; to: THREE.Vector3; target: THREE.Vector3 } | null = null;
@@ -180,7 +180,7 @@ async function start() {
   function homePose() {
     const portrait=camera.aspect<.85;
     const target = portrait ? new THREE.Vector3(1.3,14.5,3.5) : new THREE.Vector3(0,15,0);
-    return { position: new THREE.Vector3(76, 60, 49).lerp(target, portrait ? -.26 : .16), target };
+    return { position: new THREE.Vector3(76, 60, 49).lerp(target, portrait ? -.57 : -.15), target };
   }
   function home(immediate = false) {
     homeView = true;
@@ -218,7 +218,7 @@ async function start() {
   applyWorldQuality = () => { const quality = sceneQuality(); world.setQuality(quality); post?.setQuality(quality); };
   applyWorldQuality();
   initialized = true;
-  if (world.scene.fog instanceof THREE.Fog) { world.scene.fog.near = 112; world.scene.fog.far = 220; }
+  if (world.scene.fog instanceof THREE.Fog) { world.scene.fog.near = 165; world.scene.fog.far = 325; }
   type Hit = (typeof world.hits)[number];
   let selected: Hit | null = null;
   let hover: Hit | null = null;
