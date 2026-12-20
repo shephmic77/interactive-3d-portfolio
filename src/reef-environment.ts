@@ -1,5 +1,8 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
+import type { Node, NodeBuilder } from 'three/webgpu';
+import { abs, attribute, cos, cross, dFdx, dFdy, diffuseColor, float, materialEmissive, max, mix, normalize, normalWorld, positionGeometry, positionWorld, pow, sin, smoothstep, uniform, vec3, vertexColor } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { atmoClassic, atmosphereDisabled, createReefAtmosphere, createWaterColumn, type WaterColumn } from './reef-atmosphere';
 
 /** Reef palette shared by the environment pass. All effects retain the existing faceted geometry. */
 export const reefPalette = {
@@ -7,13 +10,25 @@ export const reefPalette = {
   coral: '#b57b79', fan: '#9b7d99', leaf: '#658c6c', metal: '#59696a',
 };
 
-type Surface = 'stone' | 'sand' | 'wood' | 'cloth' | 'coral' | 'leaf' | 'metal' | 'shell';
+type Surface = 'stone' | 'sand' | 'wood' | 'cloth' | 'coral' | 'leaf' | 'metal' | 'shell' | 'boulder';
 type Geometry = THREE.BufferGeometry;
 type Point = [number, number, number];
 const hash = (n: number) => THREE.MathUtils.euclideanModulo(Math.sin(n * 127.1 + 311.7) * 43758.5453, 1);
-const currentTime = { value: 0 };
-const causticStrength = { value: 1 };
+const currentTime = uniform(0);
+const causticStrength = uniform(1);
 const up = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Reef surfaces: a standard material plus animated caustics (added after lighting, like emissive) and a
+ * cool depth absorption tint on the total outgoing light, before fog. Ported from the old onBeforeCompile hook.
+ */
+class ReefSurfaceMaterial extends THREE.MeshStandardNodeMaterial {
+  absorptionNode: Node | null = null;
+  setupLighting(builder: NodeBuilder) {
+    const outgoing = super.setupLighting(builder);
+    return this.absorptionNode ? vec3(outgoing).mul(this.absorptionNode) : outgoing;
+  }
+}
 
 /** Create once per scene and reuse. No photographic maps, render targets or external assets. */
 export function createReefMaterials() {
@@ -26,54 +41,80 @@ export function createReefMaterials() {
     leaf: { roughness: .66, metalness: 0, caustics: .024 },
     metal: { roughness: .70, metalness: .36, caustics: .025 },
     shell: { roughness: .61, metalness: 0, caustics: .038 },
+    /** Background boulders (round 3): stone with silt settled on top; only used by the layered-water look. */
+    boulder: { roughness: .97, metalness: 0, caustics: .07 },
   };
-  const materials = {} as Record<Surface, THREE.MeshStandardMaterial>;
+  const materials = {} as Record<Surface, THREE.MeshStandardNodeMaterial>;
   for (const [kind, values] of Object.entries(settings) as [Surface, typeof settings[Surface]][]) {
-    const material = new THREE.MeshStandardMaterial({
+    const material = new ReefSurfaceMaterial({
       vertexColors: true, flatShading: true, roughness: values.roughness,
       metalness: values.metalness, side: THREE.DoubleSide,
     });
     material.name = 'reef-' + kind;
-    material.onBeforeCompile = shader => {
-      shader.uniforms.reefTime = currentTime;
-      shader.uniforms.reefCaustics = causticStrength;
-      shader.vertexShader = 'varying vec3 reefWorldPosition;\n' + shader.vertexShader;
-      if(kind==='leaf'){
-        shader.vertexShader='attribute float reefFlex; uniform float reefTime;\n'+shader.vertexShader;
-        shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-          float currentPhase=reefTime*.73+position.x*.9+position.z*.7;
-          transformed.x += reefFlex*.038*sin(currentPhase);
-          transformed.z += reefFlex*.019*cos(currentPhase*.79+.6);
-        `);
-      }
-      shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `
-        #include <project_vertex>
-        reefWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
-      `);
-      shader.fragmentShader = `
-        varying vec3 reefWorldPosition;
-        uniform float reefTime;
-        uniform float reefCaustics;
-      ` + shader.fragmentShader;
-      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-        vec2 reefP = reefWorldPosition.xz * .43;
-        float reefT = reefTime * .19;
-        float reefWave = sin(reefP.x + sin(reefP.y * 1.37 + reefT) * 1.1 - reefT)
-          + sin(reefP.y * 1.23 + sin(reefP.x * .81 - reefT) * 1.05 + reefT * .74);
-        float reefLight = pow(max(0.0, 1.0 - abs(reefWave) * 1.8), 4.0);
-        float reefUpward = abs(normalize(cross(dFdx(reefWorldPosition), dFdy(reefWorldPosition))).y);
-        float reefDepth = 1.0 - smoothstep(0.0, 42.0, reefWorldPosition.y);
-        outgoingLight += diffuseColor.rgb * reefLight * reefUpward * reefDepth
-          * ${values.caustics.toFixed(3)} * reefCaustics;
-        float reefAbsorption = (1.0 - smoothstep(-5.0, 9.0, reefWorldPosition.y)) * .055;
-        outgoingLight = mix(outgoingLight, outgoingLight * vec3(.78, .95, 1.02), reefAbsorption);
-        #include <opaque_fragment>
-      `);
+    if (kind === 'sand' && !atmosphereDisabled && !atmoClassic && !sceneDressed()) {
+      // Open floor (round 3): broad soft patches and faint wind-ripple bands beyond the sand pad, as a
+      // multiplier on the vertex colour (which the reef-rock pass smooths into a purely radial profile).
+      const p = positionWorld.xz;
+      const open = smoothstep(30, 60, p.length());
+      const patches = sin(p.x.mul(.043).add(sin(p.y.mul(.029)).mul(1.8))).mul(cos(p.y.mul(.051).sub(p.x.mul(.017))))
+        .add(sin(p.x.mul(.11).add(p.y.mul(.07)).add(sin(p.y.mul(.13)).mul(1.2))).mul(.35));
+      const ripples = sin(p.x.mul(.62).add(p.y.mul(.35)).add(sin(p.y.mul(.21).add(p.x.mul(.05))).mul(2.4)));
+      material.colorNode = vec3(float(1).add(open.mul(patches.mul(.09).add(ripples.mul(.035)))));
+    }
+    if (kind === 'boulder') {
+      // Silt settles on the upward faces and the crowns catch a little more light, so each boulder has a
+      // lit top and a shaded, grounded base instead of reading as one flat dark slab.
+      const up = smoothstep(.35, .92, normalWorld.y);
+      const mottle = sin(positionWorld.x.mul(.31).add(sin(positionWorld.z.mul(.27)).mul(1.6))).mul(.5).add(.5);
+      const silt = mix(vec3(.2, .3, .31), vec3(.29, .38, .37), mottle);
+      const crown = smoothstep(1, 9, positionWorld.y).mul(.22).add(.9);
+      // vertexColors stays off so the node material does not multiply the vertex colour in a second time.
+      material.vertexColors = false;
+      material.colorNode = mix(vertexColor().rgb, silt, up.mul(.45)).mul(crown);
+    }
+    if (kind === 'leaf') {
+      // Seagrass and soft growth bend in the current, weighted by the per-vertex reefFlex attribute.
+      const flex = attribute('reefFlex', 'float');
+      const currentPhase = currentTime.mul(.73).add(positionGeometry.x.mul(.9)).add(positionGeometry.z.mul(.7));
+      material.positionNode = positionGeometry.add(vec3(
+        flex.mul(.038).mul(sin(currentPhase)), 0, flex.mul(.019).mul(cos(currentPhase.mul(.79).add(.6)))));
+    }
+    const causticLayer = (scale: number, speed: number, offset: number, sharp: number) => {
+      const p = positionWorld.xz.mul(scale).add(offset);
+      const t = currentTime.mul(speed);
+      const wave = sin(p.x.add(sin(p.y.mul(1.37).add(t)).mul(1.1)).sub(t))
+        .add(sin(p.y.mul(1.23).add(sin(p.x.mul(.81).sub(t)).mul(1.05)).add(t.mul(.74))));
+      return pow(max(0, float(1).sub(abs(wave).mul(sharp))), 4);
     };
-    material.customProgramCacheKey = () => 'reef-surface-v1-' + kind;
+    // Two drifting line networks at different scales: their crossings brighten into soft cells, which reads
+    // as natural caustics instead of one even web. `?fxv=classic` keeps the original single layer.
+    const light = atmosphereDisabled ? causticLayer(.43, .19, 0, 1.8)
+      : (() => {
+        const broad = causticLayer(.43, .19, 0, 1.6), fine = causticLayer(.64, .26, 17.3, 2);
+        return broad.mul(.72).add(fine.mul(.26)).add(broad.mul(fine).mul(1.1));
+      })();
+    const upward = abs(normalize(cross(dFdx(positionWorld), dFdy(positionWorld))).y);
+    const depth = float(1).sub(smoothstep(0, 42, positionWorld.y));
+    // Round 3 lights the open sand a little more strongly (the floor now reads as floor, not water).
+    const causticAmount = kind === 'sand' && !atmosphereDisabled && !atmoClassic ? .085 : values.caustics;
+    material.emissiveNode = materialEmissive.add(diffuseColor.rgb.mul(light).mul(upward).mul(depth)
+      .mul(causticAmount).mul(causticStrength));
+    const absorption = float(1).sub(smoothstep(-5, 9, positionWorld.y)).mul(.055);
+    material.absorptionNode = mix(vec3(1), vec3(.78, .95, 1.02), absorption);
     materials[kind] = material;
   }
   return materials;
+}
+
+/**
+ * True when reef-rock.ts will apply the round-3 scene dressing (reef-dressing.ts): it regrades the sea floor,
+ * replaces the distant reef slabs with grounded boulder clusters and details the sand itself. Mirrors its
+ * switches (`?rock=classic` / `?scene=classic`) so this file does not import that lazily loaded module.
+ */
+function sceneDressed() {
+  if (typeof location === 'undefined') return false;
+  const query = new URLSearchParams(location.search);
+  return query.get('rock') !== 'classic' && query.get('scene') !== 'classic';
 }
 
 /** Low-frequency, layered stone colors replace per-triangle noise without smoothing the facets. */
@@ -260,6 +301,73 @@ function separatePropMaterials(mesh: THREE.Mesh, materials: THREE.Material[], ch
   mesh.geometry=geometry;mesh.material=materials;
 }
 
+/**
+ * The open sea floor used to be painted the water's own colour beyond the sand, so the background
+ * boulders seemed to hang in mid-water. It now grades from the sand into a muted silt that darkens with
+ * distance; the layered fog then dissolves it into the water, so the floor reads all the way out.
+ * The reef-rock pass derives its sand-pad colours from these vertex colours, so the pad still blends.
+ */
+function recolourSeaFloor(seabed: THREE.Mesh) {
+  const colours = seabed.geometry.getAttribute('color'), positions = seabed.geometry.getAttribute('position');
+  if (!colours || !positions) return;
+  const nearSilt = new THREE.Color('#5d837f'), farSilt = new THREE.Color('#1f4859');
+  const original = new THREE.Color(), silt = new THREE.Color();
+  for (let i = 0; i < colours.count; i++) {
+    const x = positions.getX(i), z = positions.getZ(i), r = Math.hypot(x, z);
+    const toSilt = THREE.MathUtils.smoothstep(r, 25, 62);
+    if (toSilt <= 0) continue;
+    silt.copy(nearSilt).lerp(farSilt, THREE.MathUtils.smoothstep(r, 50, 140));
+    // Broad, soft patches of darker silt and paler sand keep the open floor from reading as one flat plane.
+    const patch = Math.sin(x * .045 + Math.sin(z * .031) * 1.7) * Math.cos(z * .052 - x * .013);
+    silt.multiplyScalar(1 + patch * .07);
+    original.setRGB(colours.getX(i), colours.getY(i), colours.getZ(i)).lerp(silt, toSilt);
+    colours.setXYZ(i, original.r, original.g, original.b);
+  }
+  colours.needsUpdate = true;
+}
+
+/** One merged, floor-conforming soft shadow under every background boulder (a single extra draw). */
+function boulderContacts(reefs: THREE.Mesh | undefined, floorAt: (x: number, z: number) => number | undefined,
+  material: THREE.Material) {
+  const parts: Geometry[] = [];
+  const geometry = reefs?.geometry;
+  const positions = geometry?.getAttribute('position');
+  if (positions) {
+    // Footprints come from the boulder mesh itself: vertices near the floor, clustered by proximity.
+    type Cluster = { x: number; z: number; n: number; minX: number; maxX: number; minZ: number; maxZ: number };
+    const clusters: Cluster[] = [];
+    const v = new THREE.Vector3();
+    for (let i = 0; i < positions.count; i++) {
+      v.fromBufferAttribute(positions, i).applyMatrix4(reefs!.matrixWorld);
+      if (v.y > 1.2) continue;
+      let b = clusters.find(c => Math.hypot(c.x / c.n - v.x, c.z / c.n - v.z) < 9);
+      if (!b) clusters.push(b = { x: 0, z: 0, n: 0, minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity });
+      b.x += v.x; b.z += v.z; b.n++;
+      b.minX = Math.min(b.minX, v.x); b.maxX = Math.max(b.maxX, v.x); b.minZ = Math.min(b.minZ, v.z); b.maxZ = Math.max(b.maxZ, v.z);
+    }
+    const buckets = clusters;
+    for (const b of buckets.values()) {
+      if (b.n < 4) continue;
+      const cx = b.x / b.n, cz = b.z / b.n;
+      const size = Math.max(4, Math.max(b.maxX - b.minX, b.maxZ - b.minZ)) * 1.5;
+      const patch = new THREE.PlaneGeometry(size, size, 4, 4).rotateX(-Math.PI / 2);
+      const p = patch.getAttribute('position');
+      const centreY = floorAt(cx, cz);
+      if (centreY === undefined) { patch.dispose(); continue; }
+      for (let i = 0; i < p.count; i++) {
+        const y = floorAt(cx + p.getX(i), cz + p.getZ(i)) ?? centreY;
+        p.setXYZ(i, cx + p.getX(i), y + .06, cz + p.getZ(i));
+      }
+      parts.push(patch);
+    }
+  }
+  const merged = parts.length ? mergeGeometries(parts, false) : null;
+  parts.forEach(part => part.dispose());
+  const mesh = new THREE.Mesh(merged ?? new THREE.BufferGeometry(), material);
+  mesh.name = 'boulder-contact-shadows'; mesh.visible = !!merged;
+  return mesh;
+}
+
 export type ReefEnvironmentTargets = {
   seabed: THREE.Mesh;
   island: THREE.Group;
@@ -289,13 +397,26 @@ export function polishReefEnvironment(scene: THREE.Scene, targets: ReefEnvironme
     separateGrowthMaterials(targets.growth, materials.coral, materials.leaf);
   }
   if (targets.rubble) { targets.rubble.name = 'foot-scree'; targets.rubble.material = materials.stone; }
-  if (targets.distantReefs) { targets.distantReefs.name = 'distant-reefs'; targets.distantReefs.material = materials.stone; }
+  if (targets.distantReefs) {
+    targets.distantReefs.name = 'distant-reefs';
+    // The dressing pass reuses this material for its own pre-coloured boulders, so it keeps plain stone there.
+    targets.distantReefs.material = !atmosphereDisabled && !atmoClassic && !sceneDressed() ? materials.boulder : materials.stone;
+  }
 
   // Fog starts beyond the interactive island even at the more distant portrait home camera.
   scene.fog = new THREE.Fog('#1b6075', 128, 255);
   const oldBackground = scene.background;
   scene.background = new THREE.Color('#1b6075');
   if (oldBackground && 'isTexture' in oldBackground) (oldBackground as THREE.Texture).dispose();
+  // Round 3: the water column (gradient background, layered fog, distant ridges) and a readable sea floor.
+  const layeredWater = !atmosphereDisabled && !atmoClassic;
+  if (layeredWater && !sceneDressed()) {
+    // With the reef-rock scene dressing on, reef-dressing.ts grades the floor and grounds its own boulders.
+    recolourSeaFloor(targets.seabed);
+  }
+  if (layeredWater) {
+    scene.background = new THREE.Color('#1d6a80');
+  }
   const lights: THREE.Light[] = [];
   scene.traverse(object => { if ((object as THREE.Light).isLight) lights.push(object as THREE.Light); });
   for (const light of lights) {
@@ -341,6 +462,7 @@ export function polishReefEnvironment(scene: THREE.Scene, targets: ReefEnvironme
     shadow.position.set(x, y, z);
     shadow.name = 'contact-shadow'; additions.add(shadow);
   };
+  if (layeredWater && !sceneDressed()) additions.add(boulderContacts(targets.distantReefs, floorAt, contactMaterial));
   addContact(0, 0, 40, 31);
   addContact(5, 28, 23, 11);
   addContact(14, 31, 3.4, 2.7);
@@ -423,11 +545,41 @@ export function polishReefEnvironment(scene: THREE.Scene, targets: ReefEnvironme
   }
   additions.add(combine(debris, materials.wood, 'fallen-wreck-timbers'));
 
+  // Atmosphere: soft light shafts, marine snow and bubble streams from the wreck, the chest and two reef vents.
+  let atmosphere: ReturnType<typeof createReefAtmosphere> | null = null;
+  let waterColumn: WaterColumn | null = null;
+  if (!atmosphereDisabled) {
+    const sources: THREE.Vector3[] = [], kinds: string[] = [];
+    scene.updateMatrixWorld(true);
+    const hull = new THREE.Box3().setFromObject(targets.wreckMesh);
+    if (!hull.isEmpty()) {
+      const centre = hull.getCenter(new THREE.Vector3());
+      sources.push(new THREE.Vector3(centre.x, hull.min.y + (hull.max.y - hull.min.y) * .62, centre.z)); kinds.push('wreck');
+    }
+    const chestBox = new THREE.Box3().setFromObject(targets.chest);
+    if (!chestBox.isEmpty()) {
+      const centre = chestBox.getCenter(new THREE.Vector3());
+      sources.push(new THREE.Vector3(centre.x, chestBox.max.y - .05, centre.z)); kinds.push('chest');
+    }
+    for (const [x, z] of [[-2.6, 2.4], [3.0, 1.2]]) {
+      const origin = targets.island.localToWorld(new THREE.Vector3(x, 14, z));
+      ray.set(origin, new THREE.Vector3(0, -1, 0));
+      const hit = ray.intersectObject(targets.mountain, false)[0];
+      if (hit) { sources.push(hit.point.clone().add(new THREE.Vector3(0, .1, 0))); kinds.push('vent'); }
+    }
+    atmosphere = createReefAtmosphere(scene, { shafts: targets.shafts, motes: scene.getObjectByName('motes'), bubbleSources: sources });
+    if (layeredWater) waterColumn = createWaterColumn(scene);
+    // Lets a later terrain swap (reef-rock) re-seat each stream on its source.
+    scene.getObjectByName('reef-atmosphere')!.userData.bubbleKinds = kinds;
+  }
+
   return {
     materials,
     update(time: number, quality: 'low' | 'medium' | 'high' = 'high') {
       currentTime.value = time;
-      causticStrength.value = quality === 'low' ? 0 : 1;
+      atmosphere?.update(time, quality);
+      waterColumn?.update(time, quality);
+      causticStrength.value = quality === 'low' ? 0 : quality === 'medium' ? 1.2 : 1.35;
       for (const { group, phase } of swaying) {
         group.rotation.z = .035 * Math.sin(time * .53 + phase) + .012 * Math.sin(time * .97 + phase);
         group.rotation.x = .025 * Math.cos(time * .41 + phase);
@@ -436,6 +588,8 @@ export function polishReefEnvironment(scene: THREE.Scene, targets: ReefEnvironme
     dispose() {
       additions.traverse(object => { if ((object as THREE.Mesh).isMesh) (object as THREE.Mesh).geometry.dispose(); });
       scene.remove(additions);
+      atmosphere?.dispose();
+      waterColumn?.dispose();
       shadowMap.dispose(); contactMaterial.dispose();
       Object.values(materials).forEach(material => material.dispose());
     },

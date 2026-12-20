@@ -14,7 +14,7 @@ export function creatureDistance(raycaster:THREE.Raycaster,root:THREE.Object3D){
     const motion=node.userData.motion;
     const vertex=(index:number,target:THREE.Vector3)=>{
       target.fromBufferAttribute(positions,index);
-      if(motion)target.copy(motion.sample(target,motion.uniforms.reefTime.value));
+      if(motion)target.copy(motion.sample(target,motion.uniforms.reefTime.value,index));
     };
     const indices=geometry.index,count=indices?.count??positions.count;
     for(let i=0;i<count;i+=3){

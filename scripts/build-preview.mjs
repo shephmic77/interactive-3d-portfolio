@@ -10,6 +10,7 @@ const javascript=result.outputFiles.find(file=>file.path.endsWith('.js')).text;
 const css=result.outputFiles.find(file=>file.path.endsWith('.css'))?.text??'';
 const html=(await readFile('index.html','utf8')).replace(
   '<script type="module" src="/src/main.ts"></script>',
-  `<style>${css}</style><script type="module">${javascript.replaceAll('</script>','<\\/script>')}</script>`);
+  // A replacer function, so `$&`, `$'` and friends inside the minified bundle are inserted literally.
+  () => `<style>${css}</style><script type="module">${javascript.replaceAll('</script>','<\\/script>')}</script>`);
 await writeFile('Project Reef Preview.html',html);
 console.log('Updated Project Reef Preview.html (self-contained local review artifact).');

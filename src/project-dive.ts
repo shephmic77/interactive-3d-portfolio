@@ -12,6 +12,7 @@ let returnFocus: HTMLElement | null = null;
 let suppressClose = false;
 let selectedProject = '';
 let routeOwned = false;
+let revealTimer = 0;
 
 function writeRoute(project: string, section: string, push = false) {
   const url = new URL(location.href);
@@ -304,7 +305,11 @@ export function openProject(project: Project, options: { fromHistory?: boolean; 
   activate(initial, false);
   writeRoute(project.id, available[initial].key, !options.fromHistory && !alreadyOpen);
   if (!alreadyOpen) {
+    // Open/close motion lives in style.css (respects reduced motion and Calm water).
+    // `data-reveal` stages the card's contents in once per opening (style.css); tab switches stay quick.
+    dialog.dataset.reveal = 'open';
     dialog.showModal();
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !document.querySelector<HTMLInputElement>('#calm')?.checked) dialog.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    clearTimeout(revealTimer);
+    revealTimer = setTimeout(() => { delete dialog.dataset.reveal; }, 700);
   }
 }

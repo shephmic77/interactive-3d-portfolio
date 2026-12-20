@@ -16,7 +16,9 @@
     "three-mesh-bvh": "^0.10.0"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
     "@types/three": "^0.180.0",
+    "playwright": "^1.66.0",
     "typescript": "~5.9.2",
     "vite": "^7.1.0"
   }
