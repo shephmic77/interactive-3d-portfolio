@@ -233,7 +233,7 @@ function steeringFins(fish:Built,at:V3,length:number,color:string,frequency:numb
 
 const speciesByProject:Record<string,string>={futwar:'Whale shark',game:'Hammerhead shark',spotify:'Sea turtle',
   rag:'Manatee',gas:'Manta ray',kaggle:'Jellyfish',ds310project2:'Sailfish',lineup:'Ocean sunfish',
-  shotmake:'Bluefin tuna',purchase:'Squid',allstar:'Mahi-mahi',letterboxd:'Dumbo octopus',skillissue:'Lionfish',
+  shotmake:'Bluefin tuna',purchase:'Squid',allstar:'Mahi-mahi',letterboxd:'Octopus',skillissue:'Lionfish',
   moneyball:'Longnose butterflyfish',archetypes:'Longhorn cowfish',singapore:'Napoleon wrasse',
   nbawins:'Clown triggerfish',macropad:'Clownfish',submarine:'Yellow submarine',
   aisafety:'White-spotted puffer',kotc:'Red king crab'};
@@ -2925,7 +2925,7 @@ export function buildAquarium(models:CreatureModels=new Map()){
     ['purchase', squid, 0.85, squidRoute],
     // Mahi-mahi: quick, uneven pace on the outermost middle loop; dips under the sunfish when they meet.
     ['allstar', mahi, 1.35, cruise(mahiLoop,[{path:sunfishRoute.path,need:3.2,dir:-1},{path:tunaRoute.path,need:2.5,dir:1},{path:turtleLoop.path,need:2.4,dir:1}])],
-    // Dumbo octopus: hovers over open sand beside the coral, at its own depth.
+    // Octopus: hovers over open sand beside the coral, at its own depth.
     ['letterboxd', dumbo, 0.48, wander({x:-30.5,y:4.8,z:27.5,ax:3,az:2.4,ay:1.1,speed:.24,seed:1.25,dart:.7,maxPitch:.45})],
     // Lionfish: mostly hovering beside the coral heads, with slow, occasional repositioning.
     ['skillissue', lionfish, 0.38, wander({x:24.5,y:5,z:30.5,ax:2.4,az:2.2,ay:.5,speed:.18,seed:.86,dart:.85,maxPitch:.3})],

@@ -155,8 +155,8 @@ async function start() {
   const camera = new THREE.PerspectiveCamera(43, 1, .15, 360);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.dampingFactor = .065; controls.enablePan = false;
-  controls.minDistance = 39; controls.maxDistance = 205;
-  controls.minPolarAngle = .42; controls.maxPolarAngle = Math.PI * .46;
+  controls.minDistance = 16; controls.maxDistance = 205; controls.zoomToCursor = true;
+  controls.minPolarAngle = .38; controls.maxPolarAngle = Math.PI * .485;
   controls.rotateSpeed = .6; controls.zoomSpeed = .65;
   let tween: { start: number; from: THREE.Vector3; targetFrom: THREE.Vector3; to: THREE.Vector3; target: THREE.Vector3 } | null = null;
   let homeView = true;
@@ -588,7 +588,10 @@ async function start() {
       if (t === 1) tween = null;
     }
     stepGlide(now);
-    controls.update(); world.scene.updateMatrixWorld(true);
+    controls.update();
+    // Zoom-to-cursor can carry the orbit focus down to the sand; keep the focus and camera just above it.
+    if (!glide && !tween) { if (controls.target.y < 2) controls.target.y = 2; if (camera.position.y < 2.5) camera.position.y = 2.5; }
+    world.scene.updateMatrixWorld(true);
     if (!modal && pointerPosition && now - lastPick > 85) { pick(pointerPosition); lastPick = now; }
     anchorLabel();
     const renderStart = performance.now();

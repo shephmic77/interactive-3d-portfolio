@@ -2,7 +2,7 @@
 export const species: Record<string, string> = {
   futwar: 'Whale shark', game: 'Hammerhead shark', spotify: 'Sea turtle', rag: 'Manatee',
   gas: 'Manta ray', kaggle: 'Jellyfish', ds310project2: 'Sailfish', lineup: 'Ocean sunfish',
-  shotmake: 'Bluefin tuna', purchase: 'Squid', allstar: 'Mahi-mahi', letterboxd: 'Dumbo octopus',
+  shotmake: 'Bluefin tuna', purchase: 'Squid', allstar: 'Mahi-mahi', letterboxd: 'Octopus',
   skillissue: 'Lionfish', moneyball: 'Butterflyfish', archetypes: 'Cowfish',
   singapore: 'Napoleon wrasse', nbawins: 'Triggerfish', macropad: 'Clownfish', engineering: 'Sardine school',
   aisafety: 'Pufferfish', kotc: 'King crab',
@@ -31,7 +31,7 @@ const outlines: Record<string, string> = {
   shotmake: 'M4 26Q12 15 27 16L31 10 36 18 45 23 51 24 61 11 56 26 61 41 51 28 44 29 35 34 31 41 27 33Q11 35 4 26Z',
   allstar: 'M7 29L7 18Q22 7 37 14L45 22 52 24 61 17 57 27 61 36 51 30 38 33 23 35 12 33Z',
   purchase: 'M28 6L41 12 45 24 39 27 44 36 55 40 58 36 58 43 48 45 36 32 38 44 33 49 30 44 31 30 25 43 20 46 16 42 22 38 27 27 21 24Z',
-  letterboxd: 'M20 17L9 10 8 22 18 27Q12 40 20 42L25 36 27 46 32 41 37 46 41 36 48 42 53 35 46 27 56 20 53 9 43 17Q32 8 20 17Z',
+  letterboxd: 'M32 3Q45 3 45 16Q45 24 40 28L45 34Q50 40 57 37Q55 45 46 42L39 34 39 45Q39 50 35 49L33 37 31 37 29 49Q25 50 25 45L25 34 18 42Q9 45 7 37Q14 40 19 34L24 28Q19 24 19 16Q19 3 32 3Z',
   skillissue: 'M9 26L16 17 20 4 25 14 31 2 35 15 42 6 43 21 56 17 53 27 58 36 42 32 35 44 31 33 20 42 21 31Z',
   moneyball: 'M7 27L18 23Q21 5 35 8 47 12 43 24L56 17 54 35 43 29Q35 47 22 39L17 30Z',
   archetypes: 'M10 16L19 17 25 10 24 19 40 19 45 25 56 19 55 34 43 30 18 34 9 29 4 22 10 23Z',
