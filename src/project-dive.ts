@@ -2,6 +2,7 @@ import { projects, projectDetails, type Chart, type Project } from './project-co
 import { projectBriefs } from './project-briefs';
 import { animalIcon, species } from './reef-species';
 import { applyTheme, themesEnabled } from './project-themes';
+import './themes/batchA.css';
 import { bindFigureTooltips, projectFigures, type FigureSlot } from './project-figures';
 
 export { projects };

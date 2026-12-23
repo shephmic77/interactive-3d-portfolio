@@ -13,6 +13,7 @@
  * direct-labelled, never colour alone).
  */
 import futwarCrest from './assets/futwar-crest.webp';
+import { themes as batchAThemes } from './themes/batchA';
 
 export type ProjectTheme = {
   /** Text-safe accent on the glass: tab underline, headings, key numbers' rule, links. */
@@ -85,6 +86,7 @@ const glyphs = {
 };
 
 export const projectThemes: Record<string, ProjectTheme> = {
+  ...batchAThemes,
   futwar: {
     accent: '#ff6b78', fill: '#c8283c', onFill: '#fff6e6', secondary: '#f3e3c3', tint: '#c8283c',
     series: ['#ff6b78', '#f3e3c3', '#8aa3ad'],
