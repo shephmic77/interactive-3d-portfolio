@@ -9,7 +9,7 @@
  * `results` replaces the Results tab's main chart, `resultsAfter` follows it. Shown only while themes are on.
  */
 import { figures as batchAFigures } from './themes/batchA';
-
+import { figures as batchBFigures } from './themes/batchB';
 export type FigureSlot = 'evidence' | 'scope' | 'method' | 'results' | 'resultsAfter';
 
 type Table = { head: string[]; rows: (string | number)[][] };
@@ -409,6 +409,7 @@ export const projectFigures: Record<string, Partial<Record<FigureSlot, () => HTM
   futwar: { evidence: futwarViews, scope: futwarCoverage, results: futwarForest },
   gas: { evidence: gasPipeline, method: gasScale, results: gasDemo },
   singapore: { evidence: singaporeAreas, results: singaporeHappiness, resultsAfter: singaporeOwnership },
+  ...batchBFigures,
 };
 
 /* One shared tooltip for figure marks (hover / pen). Keyboard and screen-reader users get the same values from each

@@ -14,6 +14,7 @@
  */
 import futwarCrest from './assets/futwar-crest.webp';
 import { themes as batchAThemes } from './themes/batchA';
+import { themes as batchBThemes } from './themes/batchB';
 
 export type ProjectTheme = {
   /** Text-safe accent on the glass: tab underline, headings, key numbers' rule, links. */
@@ -111,6 +112,7 @@ export const projectThemes: Record<string, ProjectTheme> = {
     motif: skyline, motifSize: 'auto 72%', motifPosition: 'right 1rem bottom 0',
     glyph: glyphs.blocks,
   },
+  ...batchBThemes,
 };
 
 export const themesEnabled = () => document.documentElement.classList.contains('theme-v1');
