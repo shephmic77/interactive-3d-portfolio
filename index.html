@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <title>Project Reef · Michael Shepherd</title>
   <!-- Round 3 interface polish; `?ui=classic` shows the previous interface for A/B. -->
-  <script>{ const q = new URLSearchParams(location.search); document.documentElement.classList.toggle('ui-v3', q.get('ui') !== 'classic'); document.documentElement.classList.toggle('p2', q.get('p2') !== 'classic'); }</script>
+  <script>{ const q = new URLSearchParams(location.search); document.documentElement.classList.toggle('ui-v3', q.get('ui') !== 'classic'); document.documentElement.classList.toggle('p2', q.get('p2') !== 'classic'); document.documentElement.classList.toggle('theme-v1', q.get('ui') !== 'classic' && q.get('theme') !== 'off'); }</script>
 </head>
 <body>
   <a class="skip-link" href="#projects">Skip to projects</a>

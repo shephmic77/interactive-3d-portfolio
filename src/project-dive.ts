@@ -1,6 +1,8 @@
 import { projects, projectDetails, type Chart, type Project } from './project-content';
 import { projectBriefs } from './project-briefs';
 import { animalIcon, species } from './reef-species';
+import { applyTheme, themesEnabled } from './project-themes';
+import { bindFigureTooltips, projectFigures, type FigureSlot } from './project-figures';
 
 export { projects };
 
@@ -9,6 +11,7 @@ const navigation = document.querySelector<HTMLElement>('#dive-nav')!;
 const content = document.querySelector<HTMLElement>('#dive-content')!;
 const repository = document.querySelector<HTMLAnchorElement>('#dive-repo')!;
 const grabber = dialog.querySelector<HTMLButtonElement>('.dive-grabber')!;
+bindFigureTooltips(dialog);
 /* Phone bottom sheet (round 4): it rests low enough to keep the framed animal in view and grows to nearly full
  * height once you scroll into the details (or tap the grabber); scrolling back to the top lets it settle again.
  * Desktop keeps the side card. Styles live in style.css (`data-sheet`). */
@@ -249,7 +252,11 @@ export function openProject(project: Project, options: { fromHistory?: boolean; 
   selectedProject = project.id;
   const details = projectDetails[project.id];
   const brief = projectBriefs[project.id];
-  dialog.style.setProperty('--dive-accent', project.color);
+  // Theme (themes round 1): accent, texture, motif and chart colours. The card's structure is identical for every
+  // project; with `?theme=off` or `?ui=classic` this sets only the species accent, as before.
+  applyTheme(dialog, project.id, project.color);
+  const figures = themesEnabled() ? projectFigures[project.id] ?? {} : {};
+  const figure = (slot: FigureSlot) => figures[slot] ? [figures[slot]!()] : [];
   dialog.querySelector('#dive-index')!.textContent =
     `Dive log ${String(projects.indexOf(project) + 1).padStart(2, '0')} · ${project.category}`;
   const speciesLine = dialog.querySelector('#dive-species')!;
@@ -271,24 +278,27 @@ export function openProject(project: Project, options: { fromHistory?: boolean; 
   const panels = [
     { key: 'overview', title: details.tabs?.overview || 'Overview', available: true, render: () => [
       quickRead,
-      chartView(evidence, true),
+      ...(figures.evidence ? figure('evidence') : [chartView(evidence, true)]),
       pairs('At a glance', details.stats ?? [], 'dive-stats'),
       ...(brief.flow.length ? [element('h3', 'How it works'), workflow(brief.flow)] : []),
       element('h3', 'Project background'),
       ...details.overview.map(text => element('p', text)),
       section(labels?.question || 'Research question', details.question ? [details.question] : []),
       section(labels?.data || 'Data and scope', details.data),
+      ...figure('scope'),
       section('Tools', details.tools ?? project.tools),
       ...(details.graphics?.overview ?? []).filter(chart => chart !== mediaEvidence).map(chart => chartView(chart)),
     ] },
     { key: 'method', title: details.tabs?.method || 'Method', available: !!(details.method?.length || details.details?.length), render: () => [
+      ...figure('method'),
       pairs(labels?.method || 'Approach', (details.method ?? []).map(step => ({ label: step.title, value: step.text }))),
       pairs(labels?.details || 'Design choices', (details.details ?? []).map(item => ({ label: item.term, value: item.text }))),
       ...(details.graphics?.method ?? []).map(chart => chartView(chart)),
     ] },
     { key: 'results', title: details.tabs?.results || 'Results', available: true, render: () => [
       section(labels?.findings || details.titles?.results || 'Findings', details.findings),
-      chartView(details.chart),
+      ...(figures.results ? figure('results') : [chartView(details.chart)]),
+      ...figure('resultsAfter'),
       ...(details.extra ? [chartView(details.extra)] : []),
       ...(details.graphics?.results ?? []).map(chart => chartView(chart)),
     ] },
