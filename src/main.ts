@@ -44,6 +44,7 @@ let refreshQuality = () => {};
 let requestRender = () => {};
 // Camera glide toward a project's animal before its card opens (replaced once the scene exists).
 let glideToProject = (_id: string) => Promise.resolve();
+let glideToAbout = () => {};
 let projectRequest = 0;
 let markSceneReady = () => {};
 const sceneReady = new Promise<void>(resolve => { markSceneReady = resolve; });
@@ -69,7 +70,12 @@ async function presentProject(id: string, fromHistory = false, section?: string,
 document.querySelector('#project-count')!.textContent = String(projects.length);
 pickerButton.addEventListener('click', () => { picker.showModal(); audio.cue(); });
 document.querySelector('.skip-link')!.addEventListener('click', event => { event.preventDefault(); picker.showModal(); });
-document.querySelector('#about')!.addEventListener('click', () => { bio.showModal(); audio.cue(); });
+/** About me: the panel opens at once while the camera settles on the submarine behind it (a hero shot). */
+function presentAbout() {
+  if (!bio.open) bio.showModal();
+  audio.cue(); glideToAbout();
+}
+document.querySelector('#about')!.addEventListener('click', presentAbout);
 document.querySelector('#settings-button')!.addEventListener('click', () => settings.showModal());
 // Importing an asset URL does not fetch the PDF; the native download starts on activation.
 document.querySelector<HTMLAnchorElement>('#resume-download')!.href = resumeUrl;
@@ -139,6 +145,8 @@ async function start() {
   const startupStart = performance.now();
   const query = new URL(location.href).searchParams;
   const debug = query.has('debug');
+  // Close-up framing v2 (polish round 4); `?cam=classic` keeps the previous framing rule and glide.
+  const camClassic = query.get('cam') === 'classic';
   // Hand-made animal models download and decode while the renderer starts (`?models=classic` skips them).
   const modelsLoading = import('./reef-models').then(m => m.loadCreatureModels()).catch(error => {
     console.warn('Creature models unavailable; using procedural animals.', error); return undefined;
@@ -244,15 +252,32 @@ async function start() {
    * every frame while it keeps swimming. Calm water / reduced motion cut straight to the shot. */
   const BASE_MIN_DISTANCE = controls.minDistance;
   type Pose = { position: THREE.Vector3; target: THREE.Vector3 };
-  let glide: { start: number; duration: number; from: Pose; goal: (out: Pose) => void; minDistance: number; done: () => void } | null = null;
+  /** `arc` lifts the middle of the path (radians of elevation) when a straight swing would pass through rock;
+   *  `resolveAt` lets the card start opening during the final, slow part of the glide (it lands as the card arrives). */
+  let glide: { start: number; duration: number; from: Pose; goal: (out: Pose) => void; minDistance: number; done: () => void; arc: number; resolveAt: number } | null = null;
   let returnView: (Pose & { home: boolean }) | null = null;
   const animalPosition = new THREE.Vector3();
   const goalPose: Pose = { position: new THREE.Vector3(), target: new THREE.Vector3() };
   const shotCamera = camera.clone();
   const fromOffset = new THREE.Spherical(), toOffset = new THREE.Spherical(), offsetVector = new THREE.Vector3();
   const ndc = new THREE.Vector3(), cameraRight = new THREE.Vector3(), cameraUp = new THREE.Vector3();
+  /** Phone bottom sheet height at rest, as a fraction of the screen. Keep in sync with style.css (--sheet-rest). */
+  const SHEET_REST = document.documentElement.classList.contains('ui-v3') ? .66 : .74;
+  /** The open part of the screen beside the open panel (CSS px): an open card or About panel is measured;
+   *  otherwise the card's size is predicted from style.css. */
+  function openArea() {
+    const panel = camClassic ? null : document.querySelector<HTMLElement>('#project-dive[open], #bio[open]');
+    if (innerWidth >= 900) {
+      const gutter = THREE.MathUtils.clamp(innerWidth * .04, 16, 56);
+      const left = panel && panel.offsetLeft > innerWidth * .3 ? panel.offsetLeft : innerWidth - Math.min(704, innerWidth * .52) - gutter;
+      return { width: left, height: innerHeight, x: left / 2, y: innerHeight * .48 };
+    }
+    const top = panel && panel.offsetTop > innerHeight * .12 ? panel.offsetTop : innerHeight * (1 - SHEET_REST);
+    return { width: innerWidth, height: top, x: innerWidth / 2, y: top / 2 };
+  }
   /** Where the animal should sit on screen (NDC) so the project card does not cover it. Mirrors style.css. */
   function cardAnchor() {
+    if (!camClassic) { const area = openArea(); return { x: area.x / innerWidth * 2 - 1, y: 1 - area.y / innerHeight * 2 }; }
     if (innerWidth >= 900) {
       const gutter = THREE.MathUtils.clamp(innerWidth * .04, 16, 56);
       const card = Math.min(704, innerWidth * .52) + gutter;
@@ -265,15 +290,46 @@ async function start() {
     const clear = ray.intersectObjects(world.occluders, false).length === 0;
     ray.far = Infinity; return clear;
   }
-  function startGlide(from: Pose, goal: (out: Pose) => void, minDistance: number, duration: number) {
+  function startGlide(from: Pose, goal: (out: Pose) => void, minDistance: number, duration: number, options: { resolveAt?: number; avoidRock?: boolean } = {}) {
     glide?.done();
     return new Promise<void>(resolve => {
       controls.minDistance = Math.min(BASE_MIN_DISTANCE, minDistance);
       tween = null;
-      glide = { start: performance.now(), duration, from: { position: from.position.clone(), target: from.target.clone() }, goal, minDistance, done: resolve };
+      glide = { start: performance.now(), duration, from: { position: from.position.clone(), target: from.target.clone() }, goal, minDistance, done: resolve, arc: 0, resolveAt: options.resolveAt ?? 1 };
       if (calm()) { goal(goalPose); camera.position.copy(goalPose.position); controls.target.copy(goalPose.target); glide = null; resolve(); }
+      else if (options.avoidRock) glide.arc = pathArc(glide);
       requestRender();
     });
+  }
+  const glideEase = (t: number) => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+  /** Camera pose part-way along a glide: target lerps, the offset swings in spherical coordinates
+   *  (around the reef rather than through it), lifted by `arc` in the middle. */
+  function glidePose(g: NonNullable<typeof glide>, ease: number, goal: Pose, out: Pose) {
+    out.target.lerpVectors(g.from.target, goal.target, ease);
+    fromOffset.setFromVector3(offsetVector.copy(g.from.position).sub(g.from.target));
+    toOffset.setFromVector3(offsetVector.copy(goal.position).sub(goal.target));
+    let turn = toOffset.theta - fromOffset.theta;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    const phi = THREE.MathUtils.lerp(fromOffset.phi, toOffset.phi, ease) - g.arc * Math.sin(Math.PI * ease);
+    offsetVector.setFromSphericalCoords(THREE.MathUtils.lerp(fromOffset.radius, toOffset.radius, ease), Math.max(.2, phi), fromOffset.theta + turn * ease);
+    return out.position.copy(out.target).add(offsetVector);
+  }
+  /** Smallest lift (0-0.6 rad) that keeps every sampled point of the path above the sand and in clear view of its target. */
+  function pathArc(g: NonNullable<typeof glide>) {
+    const goal: Pose = { position: new THREE.Vector3(), target: new THREE.Vector3() }, probe: Pose = { position: new THREE.Vector3(), target: new THREE.Vector3() };
+    const look = new THREE.Vector3();
+    g.goal(goal);
+    for (let arc = 0; arc <= .6; arc += .15) {
+      g.arc = arc;
+      let clear = true;
+      for (let i = 1; i < 10 && clear; i++) {
+        glidePose(g, glideEase(i / 10), goal, probe);
+        look.copy(probe.position).sub(probe.target); const length = look.length();
+        clear = probe.position.y > 2 && lineOfSight(probe.target, look.normalize(), length);
+      }
+      if (clear) return arc;
+    }
+    return 0;
   }
   // Coral, sponges and seagrass are not occluders for picking, but a close-up camera must not sit in them
   // or look through them either: close shots (small animals) also test against these.
@@ -284,6 +340,15 @@ async function start() {
   });
   for (const name of ['wreck-hull', 'shipwreck', 'treasure-chest', 'fallen-wreck-timbers']) {
     world.scene.getObjectByName(name)?.traverse(o => { if ((o as THREE.Mesh).isMesh && o.visible) softCover.push(o); });
+  }
+  // Scene dressing (boulders, props, kelp beds, the anchor) also blocks a close-up. Bounds trees for these
+  // merged meshes are built once the reef is idle, so the first glide stays responsive.
+  if (!camClassic) {
+    const dressing = ['scene-stone', 'scene-props', 'scene-vegetation', 'wreck-anchor', 'wreck-anchor-chain', 'wreck-sand-berm']
+      .map(name => world.scene.getObjectByName(name) as THREE.Mesh | undefined).filter((m): m is THREE.Mesh => !!m?.isMesh && m.visible);
+    softCover.push(...dressing);
+    const accelerate = () => import('./reef-raycast').then(({ accelerateTerrain }) => { for (const mesh of dressing) accelerateTerrain(mesh as never); });
+    if ('requestIdleCallback' in window) requestIdleCallback(() => void accelerate(), { timeout: 3000 }); else setTimeout(() => void accelerate(), 1500);
   }
   function clearShot(from: THREE.Vector3, to: THREE.Vector3) {
     offsetVector.copy(to).sub(from); const length = offsetVector.length();
@@ -315,7 +380,7 @@ async function start() {
     return broadValue;
   };
   const framingDistance = (size: number) => THREE.MathUtils.clamp(size * 4.4, 6.5, 36);
-  glideToProject = id => {
+  const classicGlide = (id: string) => {
     const members = world.hits.filter(candidate => projectKey(String(candidate.object.userData.key)) === id);
     const hit = members[0];
     if (!hit) return Promise.resolve();
@@ -411,6 +476,181 @@ async function start() {
     const travel = camera.position.distanceTo(animalPosition);
     return startGlide({ position: camera.position, target: controls.target }, goal, distance - 1, THREE.MathUtils.clamp(.85 + travel / 260, .9, 1.4) * 1000);
   };
+  /* ---- Close-up framing v2 ----
+   * Each subject is framed from its own body shape rather than its hit-box radius: the camera distance makes the
+   * animal fill a set share of the open part of the screen (beside the desktop card, above the phone sheet), and the
+   * view prefers a front three-quarter angle at a height that suits the body (flat swimmers from above, tall ones
+   * from level, the crab from a little above the sand). Every candidate must have a clear view of the head, centre
+   * and tail past rock, coral, kelp, the wreck and scene dressing, and the camera must keep clear of all of them. */
+  type Shape = { length: number; height: number; width: number };
+  const shapes = new WeakMap<THREE.Object3D, Shape>();
+  const shapeOf = (visual: THREE.Object3D): Shape => {
+    let shape = shapes.get(visual);
+    if (!shape) {
+      visual.updateWorldMatrix(true, true);
+      const inverse = visual.matrixWorld.clone().invert(), box = new THREE.Box3(), part = new THREE.Box3(), local = new THREE.Matrix4();
+      visual.traverse(node => {
+        const mesh = node as THREE.Mesh;
+        if (!mesh.isMesh || mesh.name.startsWith('target:') || !mesh.visible) return;
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        box.union(part.copy(mesh.geometry.boundingBox!).applyMatrix4(local.multiplyMatrices(inverse, mesh.matrixWorld)));
+      });
+      const size = box.isEmpty() ? new THREE.Vector3(2, 1, 1) : box.getSize(new THREE.Vector3());
+      const scale = visual.getWorldScale(new THREE.Vector3());
+      shape = { length: size.x * scale.x, height: size.y * scale.y, width: size.z * scale.z };
+      shapes.set(visual, shape);
+    }
+    return shape;
+  };
+  /** Per-subject hints where the shape rule alone is not enough. `elevation`: radians above the horizon;
+   *  `fill`: scales the on-screen size; `yaw`: preferred angles (degrees) between the view and the head. */
+  const FRAMING: Record<string, { elevation?: number; fill?: number; yaw?: number[] }> = {
+    submarine: { elevation: .14, fill: .8, yaw: [38, 52, 26, 66, 80] },
+  };
+  // Bounding boxes include spread fins, so the fill shares above are generous by design.
+  const YAWS = [60, 76, 46, 92, 108, 34, 124, 140, 22, 158, 10, 172];
+  /** Laterally flat fish (butterflyfish, triggerfish, sunfish) read best almost side-on. */
+  const SIDE_YAWS = [78, 66, 90, 54, 102, 42, 116, 130, 30, 148, 16, 166];
+  const frameRay = new THREE.Raycaster();
+  (frameRay as THREE.Raycaster & { firstHitOnly: boolean }).firstHitOnly = true;
+  const hitsAny = (from: THREE.Vector3, direction: THREE.Vector3, far: number, objects: THREE.Object3D[]) => {
+    frameRay.set(from, direction); frameRay.near = 0; frameRay.far = far;
+    return frameRay.intersectObjects(objects, false).length > 0;
+  };
+  const AXES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(a => new THREE.Vector3(...a));
+  function frameSubject(members: Hit[], key: string) {
+    const frameStart = performance.now();
+    const hit = members[0];
+    if (!returnView) returnView = { position: camera.position.clone(), target: controls.target.clone(), home: homeView };
+    homeView = false;
+    const school = members.length > 1;
+    const focusPoint = (out: THREE.Vector3) => {
+      if (!school) return hit.object.getWorldPosition(out);
+      out.set(0, 0, 0);
+      for (const member of members) out.add(member.object.getWorldPosition(center));
+      return out.divideScalar(members.length);
+    };
+    focusPoint(animalPosition);
+    const body = shapeOf(hit.visual);
+    let { length, height, width } = body;
+    if (school) {
+      const spread = new THREE.Box3();
+      for (const member of members) spread.expandByPoint(member.object.getWorldPosition(center));
+      const extent = spread.getSize(new THREE.Vector3());
+      // Frame the heart of the school (a few fish large enough to read), not its whole spread.
+      length = width = Math.min(Math.max(extent.x, extent.z) * .5, body.length * 4) + body.length; height = Math.min(extent.y, body.height * 3) + body.height;
+    }
+    const hint = FRAMING[key] ?? {};
+    const broad = !school && width >= .9 * length && height < .75 * width;
+    const tall = !school && height > .85 * Math.max(length, width);
+    const walker = !!hit.visual.parent?.userData.walker;
+    const elevation = hint.elevation ?? (broad ? .52 : walker ? .44 : tall ? .1 : .2);
+    // Heading (+X of the body) on the horizontal plane; the view yaw is measured from it.
+    const heading3 = new THREE.Vector3(1, 0, 0).applyQuaternion((hit.visual.parent ?? hit.visual).getWorldQuaternion(new THREE.Quaternion()));
+    const heading = heading3.clone().setY(0);
+    const current = new THREE.Spherical().setFromVector3(offsetVector.copy(camera.position).sub(animalPosition));
+    const headingTheta = heading.lengthSq() > .05 ? Math.atan2(heading.x, heading.z) : current.theta;
+    // Points that must stay in view: centre, nose, tail and back (or a few school members).
+    const points = school
+      ? [animalPosition.clone(), ...members.filter((_, i) => i % 2 === 0).map(member => member.object.getWorldPosition(new THREE.Vector3()))]
+      : [0, .42, -.42].map(f => animalPosition.clone().addScaledVector(heading3, f * length)).concat(animalPosition.clone().setY(animalPosition.y + height * .35));
+    const portrait = innerWidth < 900;
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    type Candidate = { direction: THREE.Vector3; distance: number; score: number };
+    const candidates: Candidate[] = [];
+    const compressed = !school && !broad && width < .62 * height;
+    const yaws = hint.yaw ?? (compressed ? SIDE_YAWS : YAWS);
+    for (const [rank, yaw] of yaws.entries()) {
+      for (const side of [1, -1]) {
+        const psi = THREE.MathUtils.degToRad(yaw);
+        const theta = headingTheta + side * psi;
+        let turn = theta - current.theta; turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+        for (const [lift, elev] of [[0, elevation], [1, elevation + .16], [2, Math.max(.04, elevation - .12)]]) {
+          // On-screen footprint of the body from this angle, and the distance that gives it the intended share
+          // of the open area (about half its width beside the desktop card, two thirds of the strip on phones).
+          const across = length * Math.abs(Math.sin(psi)) + width * Math.abs(Math.cos(psi));
+          const depth = length * Math.abs(Math.cos(psi)) + width * Math.abs(Math.sin(psi));
+          const tallness = height * Math.cos(elev) + depth * Math.sin(elev) * .6;
+          const area = openArea(), fill = hint.fill ?? 1;
+          const fitWidth = across * innerHeight / (2 * tanHalf * (portrait ? .78 : .64) * fill * area.width);
+          const fitHeight = tallness * innerHeight / (2 * tanHalf * (portrait ? .7 : .64) * fill * area.height);
+          const distance = THREE.MathUtils.clamp(Math.max(fitWidth, fitHeight), 4.5, 42);
+          const direction = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - elev, theta);
+          candidates.push({ direction, distance, score: rank * .1 + Math.abs(turn) * .14 + lift * .12 });
+        }
+      }
+    }
+    candidates.sort((a, b) => a.score - b.score);
+    const trial: Pose = { position: new THREE.Vector3(), target: new THREE.Vector3() };
+    const cover = [...world.occluders, ...softCover];
+    // Other animals may not swim through the shot either (their hit boxes stand in for their bodies).
+    const view = [...cover, ...world.hits.filter(other => !members.includes(other)).map(other => other.object)];
+    const look = new THREE.Vector3();
+    let best: { candidate: Candidate; scale: number; blocked: number } | null = null;
+    let tested = 0;
+    search: for (const scale of [1, .86, 1.16]) {
+      for (const candidate of candidates) {
+        const distance = candidate.distance * scale; tested++;
+        shot(candidate.direction, distance, trial);
+        // Above the sand, and not touching rock, coral, kelp or the wreck.
+        if (trial.position.y < 2.2 || hitsAny(trial.position, AXES[3], 1.6, world.occluders)) continue;
+        if (AXES.some(axis => hitsAny(trial.position, axis, .9, cover))) continue;
+        let blocked = 0;
+        for (const point of points) {
+          look.copy(trial.position).sub(point); const far = look.length();
+          if (hitsAny(point, look.normalize(), far - .2, view)) blocked++;
+        }
+        // Foreground clutter: nothing large may sit in the near half of the view around the subject.
+        if (!blocked) {
+          shotCamera.position.copy(trial.position); shotCamera.lookAt(animalPosition); shotCamera.updateMatrixWorld();
+          cameraRight.setFromMatrixColumn(shotCamera.matrixWorld, 0); cameraUp.setFromMatrixColumn(shotCamera.matrixWorld, 1);
+          const reach = trial.position.distanceTo(animalPosition);
+          for (const [sx, sy] of [[.5, .4], [-.5, .4], [.5, -.4], [-.5, -.4]]) {
+            look.copy(animalPosition).addScaledVector(cameraRight, sx * Math.max(length, width) * .8).addScaledVector(cameraUp, sy * Math.max(height * 1.6, length * .5)).sub(trial.position).normalize();
+            if (hitsAny(trial.position, look, reach * .55, view)) blocked += .5;
+          }
+        }
+        if (!best || blocked < best.blocked) best = { candidate, scale, blocked };
+        if (blocked === 0) break search;
+      }
+    }
+    const chosen = best ?? { candidate: candidates[0], scale: 1, blocked: 0 };
+    if (debug) (window as unknown as { __reefFrame: unknown }).__reefFrame = { key, length, height, width, broad, tall, walker, elevation, distance: chosen.candidate.distance * chosen.scale, blocked: best?.blocked ?? -1, score: chosen.candidate.score, ms: performance.now() - frameStart, tested };
+    const direction = chosen.candidate.direction, distance = chosen.candidate.distance * chosen.scale;
+    const goal = (out: Pose) => { focusPoint(animalPosition); shot(direction, distance, out); };
+    const travel = camera.position.distanceTo(animalPosition);
+    return { goal, distance, duration: THREE.MathUtils.clamp(1.05 + travel / 230, 1.1, 1.75) * 1000 };
+    /** Final camera pose for a direction: the subject sits in the open part of the screen, beside the panel. */
+    function shot(dir: THREE.Vector3, dist: number, out: Pose) {
+      out.target.copy(animalPosition); out.position.copy(animalPosition).addScaledVector(dir, dist);
+      shotCamera.copy(camera); shotCamera.position.copy(out.position); shotCamera.lookAt(out.target); shotCamera.updateMatrixWorld();
+      ndc.copy(animalPosition).project(shotCamera);
+      const anchor = cardAnchor();
+      // Lead room: a swimmer sits a little behind the centre of the open area, facing into the space ahead of it.
+      if (!school && heading.lengthSq() > .05) {
+        const ahead = center.copy(animalPosition).addScaledVector(heading, 1).project(shotCamera).x - ndc.x;
+        const span = openArea().width / innerWidth * 2;
+        anchor.x -= Math.sign(ahead) * Math.min(1, Math.abs(ahead) * 12) * span * .07;
+      }
+      const halfHeight = tanHalf * dist, halfWidth = halfHeight * camera.aspect;
+      cameraRight.setFromMatrixColumn(shotCamera.matrixWorld, 0); cameraUp.setFromMatrixColumn(shotCamera.matrixWorld, 1);
+      offsetVector.copy(cameraRight).multiplyScalar((ndc.x - anchor.x) * halfWidth).addScaledVector(cameraUp, (ndc.y - anchor.y) * halfHeight);
+      out.target.add(offsetVector); out.position.add(offsetVector);
+      return out;
+    }
+  }
+  const framedGlide = (key: string, members: Hit[]) => {
+    if (!members.length) return Promise.resolve();
+    const { goal, distance, duration } = frameSubject(members, key);
+    // The card starts opening during the slow final fifth of the glide, so the camera settles as it arrives.
+    return startGlide({ position: camera.position, target: controls.target }, goal, distance - 1, duration, { resolveAt: .8, avoidRock: true });
+  };
+  glideToProject = id => camClassic ? classicGlide(id)
+    : framedGlide(id, world.hits.filter(candidate => projectKey(String(candidate.object.userData.key)) === id));
+  glideToAbout = () => {
+    if (camClassic || !document.documentElement.classList.contains('ui-v3')) return;
+    void framedGlide('submarine', world.hits.filter(candidate => candidate.object.userData.key === 'submarine'));
+  };
   function glideBack() {
     const back = returnView; returnView = null;
     if (!back) return;
@@ -419,23 +659,16 @@ async function start() {
       .then(() => { if (!glide) controls.minDistance = BASE_MIN_DISTANCE; homeView = back.home; });
   }
   // Closing the card (Esc, Close, backdrop, browser Back) glides back unless another project took over.
-  diveDialog.addEventListener('close', () => setTimeout(() => { if (!diveDialog.open && !glide) glideBack(); }, 0));
+  diveDialog.addEventListener('close', () => setTimeout(() => { if (!diveDialog.open && (!glide || !camClassic)) glideBack(); }, 0));
+  bio.addEventListener('close', () => setTimeout(() => { if (!bio.open && !diveDialog.open) glideBack(); }, 0));
+  const livePose: Pose = { position: camera.position, target: controls.target };
   function stepGlide(now: number) {
     if (!glide) return;
     const t = Math.min(1, (now - glide.start) / glide.duration);
-    const ease = t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
     glide.goal(goalPose);
-    controls.target.lerpVectors(glide.from.target, goalPose.target, ease);
-    fromOffset.setFromVector3(offsetVector.copy(glide.from.position).sub(glide.from.target));
-    toOffset.setFromVector3(offsetVector.copy(goalPose.position).sub(goalPose.target));
-    let turn = toOffset.theta - fromOffset.theta;
-    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-    offsetVector.setFromSphericalCoords(
-      THREE.MathUtils.lerp(fromOffset.radius, toOffset.radius, ease),
-      THREE.MathUtils.lerp(fromOffset.phi, toOffset.phi, ease),
-      fromOffset.theta + turn * ease);
-    camera.position.copy(controls.target).add(offsetVector);
+    glidePose(glide, glideEase(t), goalPose, livePose);
     needsRender = true;
+    if (t >= glide.resolveAt) glide.done();
     if (t === 1) { const done = glide.done; glide = null; done(); }
   }
   function showHover(hit: Hit | null) {
@@ -468,7 +701,7 @@ async function start() {
   }
   function selectHit(hit: Hit) {
     selected = hit; showHover(null);
-    if (hit.object.userData.key === 'submarine') { bio.showModal(); audio.cue(); }
+    if (hit.object.userData.key === 'submarine') presentAbout();
     else void presentProject(projectKey(String(hit.object.userData.key)), false, undefined, canvas);
   }
   function pick(position: { x: number; y: number; type: string }, select = false) {
@@ -548,7 +781,9 @@ async function start() {
   const metrics = { backend, startupMs: performance.now() - startupStart, sceneBuildMs, modelWaitMs, creatureModels: creatureModels?.size ?? 0, fps: 0, frameMs: 0, medianFrameMs: 0, p95FrameMs: 0, totalCpuMs: 0, animationMs: 0, renderCpuMs: 0, gpuMs: null as number | null, gpuTimerSupported: gpuTimer, drawCalls: 0, triangles: 0, geometries: 0, textures: 0, pixelRatio: pixelRatio(), quality: qualityControl.value, frames: 0 };
   const diagnostics = document.querySelector<HTMLOutputElement>('#reef-metrics')!;
   diagnostics.hidden = !debug;
-  (window as unknown as { __reef: unknown }).__reef = { renderer, camera, world, metrics, focus: highlightProject };
+  (window as unknown as { __reef: unknown }).__reef = { renderer, camera, world, metrics, focus: highlightProject, controls, THREE,
+    /** Testing hook: jump the swim clock (used by the screenshot tools; deterministic in t). */
+    swim: (t: number) => { swimTime = t; needsRender = true; } };
   let swimTime = 0;
   let previous = performance.now();
   let previousRender = previous;
@@ -575,7 +810,7 @@ async function start() {
     const delta = Math.max(0, Math.min((now - previous) / 1000, .05)); previous = now;
     if (document.hidden) return;
     const modal = modalOpen(); controls.enabled = !modal && !glide;
-    if (modal && now - previousRender < 100) return;
+    if (modal && !glide && now - previousRender < 100) return;
     if (calm() && !needsRender && !tween && !glide && now > feedbackUntil) return;
     const frameStart = performance.now();
     frameSamples.push(now - previousRender); if (frameSamples.length > 240) frameSamples.shift();
@@ -590,7 +825,8 @@ async function start() {
     stepGlide(now);
     controls.update();
     // Zoom-to-cursor can carry the orbit focus down to the sand; keep the focus and camera just above it.
-    if (!glide && !tween) { if (controls.target.y < 2) controls.target.y = 2; if (camera.position.y < 2.5) camera.position.y = 2.5; }
+    // A framed close-up (card or About panel open) may aim below the sand to place its subject above the sheet.
+    if (!glide && !tween && (camClassic || !returnView)) { if (controls.target.y < 2) controls.target.y = 2; if (camera.position.y < 2.5) camera.position.y = 2.5; }
     world.scene.updateMatrixWorld(true);
     if (!modal && pointerPosition && now - lastPick > 85) { pick(pointerPosition); lastPick = now; }
     anchorLabel();

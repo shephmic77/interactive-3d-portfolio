@@ -478,6 +478,7 @@ dialog :is(h2, h3, p, dd, dt, li) { overflow-wrap: break-word; }
 }
 /* Calm water also quiets interface motion. */
 .reef-calm :is(#project-picker, #bio, #settings, #project-dive, #label, #reef-loading) { transition-duration: .01ms; animation: none; }
+.reef-calm :is(#project-picker, #bio, #settings, #project-dive)::backdrop { transition-duration: .01ms; }
 
 /* ---------- Touch and small screens ---------- */
 @media (pointer: coarse) {
@@ -745,3 +746,143 @@ html:not(.ui-v3) #resume-download svg { display: none; }
   .ui-v3.p2 #reef-loading .loading-rays, .ui-v3.p2 #reef-loading::after { animation: none; }
 }
 .reef-calm.ui-v3.p2 #reef-loading .loading-rays, .reef-calm.ui-v3.p2 #reef-loading::after { animation: none; }
+
+/* =====================================================================================
+ * Polish round 4 (2026-12-23): About me becomes a hero shot of the submarine. The panel sits
+ * beside the submarine like a project card (right side on desktop, a bottom sheet on phones)
+ * while the camera settles on it. Scoped to `.ui-v3`; `?ui=classic` keeps the centred dialog.
+ * ===================================================================================== */
+@media (min-width: 900px) {
+  .ui-v3 #bio {
+    margin: auto calc(var(--page-gutter) + env(safe-area-inset-right)) auto auto;
+    translate: 18px 0; scale: 1;
+  }
+  .ui-v3 #bio[open] { translate: 0 0; }
+  @starting-style { .ui-v3 #bio[open] { translate: 18px 0; scale: 1; } }
+  .ui-v3 #bio::backdrop { background: linear-gradient(90deg, #04172400 0%, #04172420 45%, #0417249c 100%); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (max-width: 899.98px) {
+  .ui-v3 #bio {
+    width: min(49rem, 100%); max-width: 100%; max-height: 72dvh;
+    margin: auto auto 0; border-bottom: 0; border-radius: 1.1rem 1.1rem 0 0;
+    padding-bottom: calc(1.15rem + env(safe-area-inset-bottom));
+    translate: 0 28px; scale: 1;
+  }
+  .ui-v3 #bio[open] { translate: 0 0; }
+  @starting-style { .ui-v3 #bio[open] { translate: 0 28px; scale: 1; } }
+  .ui-v3 #bio::backdrop { background: linear-gradient(180deg, #04172400 0%, #04172420 30%, #041724a6 100%); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .ui-v3 body:has(#bio[open]) :is(header, footer, #settings-button) { opacity: 0; }
+}
+
+/* =====================================================================================
+ * Polish round 4: the project card. A calmer header (species chip and dive log on one line,
+ * the status as a quiet chip), editorial section headings, stats that read as numbers, a top
+ * scroll fade, and on phones a bottom sheet that rests lower (the framed animal stays in view)
+ * and grows to nearly full height as soon as you scroll into the details. `.ui-v3` only.
+ * Keep --sheet-rest in sync with SHEET_REST in main.ts.
+ * ===================================================================================== */
+.dive-grabber, .dive-credit-inline { display: none; }
+
+/* Header: [species chip] Dive log NN · Category ............ [Close] */
+.ui-v3 .dive-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .75rem; align-items: center; }
+.ui-v3 .dive-header form { grid-area: 1 / 3; float: none; margin: 0; }
+.ui-v3 #dive-species {
+  grid-area: 1 / 1; margin: 0; gap: .35rem; padding: .2rem .7rem .2rem .4rem;
+  border: 1px solid color-mix(in srgb, var(--dive-accent) 34%, transparent); border-radius: 999px;
+  background: color-mix(in srgb, var(--dive-accent) 13%, #ffffff05);
+  color: #e6f3f4; font-size: .75rem; font-weight: 600; white-space: nowrap;
+}
+.ui-v3 #dive-species svg { width: 1.65rem; height: 1.2rem; }
+.ui-v3 .dive-header .eyebrow { grid-area: 1 / 2; margin: 0; min-width: 0; color: #a9c4ca; font-weight: 600; letter-spacing: .08em; }
+.ui-v3 .dive-header :is(h2, #dive-tagline, #dive-status) { grid-column: 1 / -1; }
+.ui-v3 .dive-header h2 { margin: .75rem 0 .35rem; }
+.ui-v3 #dive-status:not(:empty) {
+  justify-self: start; margin-top: .65rem; padding: .2rem .65rem;
+  border: 1px solid #ffffff1f; border-radius: 999px; background: #ffffff08;
+  color: #c3d8dd; font-size: .75rem; line-height: 1.4;
+}
+.ui-v3 #dive-status:empty { display: none; }
+
+/* Reading: editorial section headings (serif, ink) with a short accent rule; the summary label stays small caps. */
+.ui-v3 #dive-content > h3, .ui-v3 #dive-content > section:not(.dive-brief) > h3 {
+  margin-block: 2.1rem .6rem; color: #f0f8f9;
+  font: 500 1.24rem/1.3 var(--font-serif); letter-spacing: -.005em;
+}
+.ui-v3 #dive-content > h3::before, .ui-v3 #dive-content > section:not(.dive-brief) > h3::before {
+  content: ""; display: block; width: 1.5rem; height: 2px; margin-bottom: .6rem; border-radius: 2px; background: var(--dive-accent);
+}
+.ui-v3 #dive-content > section:first-child > h3 { margin-top: 1.1rem; }
+.ui-v3 #dive-content dt { color: #eef8f9; }
+.ui-v3 #dive-content dd { color: #c9dde1; }
+
+/* Stats read as numbers: small label, large serif value. */
+.ui-v3 .dive-stats > div { padding: .55rem .85rem .65rem; }
+.ui-v3 .dive-stats dt { color: #a9c3c9; font-size: .68rem; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
+.ui-v3 #dive-content .dive-stats dd { margin-top: .3rem; color: #f3fbfb; font: 500 1.38rem/1.2 var(--font-serif); letter-spacing: -.01em; }
+
+/* Workflow tiles: the step number is a quiet label, the step text a little lighter. */
+.ui-v3 #dive-content .dive-workflow li { gap: .4rem; padding: .7rem .85rem .85rem; }
+.ui-v3 .dive-workflow span { font-size: .68rem; font-weight: 700; letter-spacing: .1em; }
+.ui-v3 .dive-workflow strong { color: #e8f4f5; font-size: .92rem; font-weight: 580; line-height: 1.42; }
+.ui-v3 .dive-chart figcaption { font-size: .95rem; font-weight: 650; color: #eef8f9; }
+
+/* Scroll edge: once the reading area scrolls, its top edge fades under the tabs instead of cutting hard. */
+.ui-v3 #dive-content.is-scrolled {
+  -webkit-mask-image: linear-gradient(180deg, #0000 0, #000 1.5rem, #000 calc(100% - 2.25rem), #0000);
+  mask-image: linear-gradient(180deg, #0000 0, #000 1.5rem, #000 calc(100% - 2.25rem), #0000);
+}
+
+@media (max-width: 899.98px) {
+  .ui-v3 #project-dive {
+    --sheet-rest: 66dvh;
+    height: var(--sheet-rest); max-height: var(--sheet-rest);
+    transition: opacity .22s ease, translate .26s var(--ease-out), scale .26s var(--ease-out), height .42s var(--ease-out), max-height .42s var(--ease-out), overlay .26s allow-discrete, display .26s allow-discrete;
+  }
+  .ui-v3 #project-dive[data-sheet="full"] {
+    height: calc(100dvh - .75rem - env(safe-area-inset-top)); max-height: calc(100dvh - .75rem - env(safe-area-inset-top));
+  }
+  .ui-v3 .dive-grabber {
+    display: grid; place-items: center; position: absolute; z-index: 2; top: 0; left: 50%; translate: -50% 0;
+    width: 4.5rem; height: 1.5rem; min-height: 0; padding: 0; border: 0; border-radius: 0 0 .6rem .6rem; background: transparent;
+  }
+  .ui-v3 .dive-grabber span { width: 2.4rem; height: 4px; border-radius: 4px; background: #ffffff3d; transition: background-color .18s ease, width .18s ease; }
+  .ui-v3 .dive-grabber:hover span, .ui-v3 .dive-grabber:focus-visible span { background: #ffffff80; width: 2.9rem; }
+  .ui-v3 .dive-grabber:focus-visible { outline-offset: -3px; }
+  .ui-v3 .dive-header { padding-top: 1.25rem; }
+  /* Tabs stay on one row; a longer set scrolls sideways under a soft edge. */
+  .ui-v3 #dive-nav {
+    flex-wrap: nowrap; overflow-x: auto; padding-inline-end: 1.6rem;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.4rem), #0000);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 1.4rem), #0000);
+  }
+  /* The footer keeps only the primary action; the credit line closes each section instead. */
+  .ui-v3 .dive-footer p { display: none; }
+  .ui-v3 .dive-footer:not(:has(#dive-repo:not([hidden]))) { display: none; }
+  .ui-v3 #dive-repo { flex: 1; justify-content: center; }
+  .ui-v3 .dive-credit-inline {
+    display: block; margin: 2rem 0 0; padding-top: .85rem; border-top: 1px solid var(--glass-well-edge);
+    color: #b4ccd4; font-size: .8rem; line-height: 1.5;
+  }
+}
+@media (max-width: 899.98px) and (max-height: 520px) {
+  .ui-v3 #project-dive, .ui-v3 #project-dive[data-sheet="full"] { height: 100dvh; max-height: 100dvh; }
+  .ui-v3 .dive-grabber { display: none; }
+}
+@media (max-width: 600px) {
+  /* Phones: the dive log line moves under the species chip instead of wrapping beside it. */
+  .ui-v3 .dive-header .eyebrow { grid-area: 2 / 1 / 3 / -1; margin-top: .55rem; }
+  .ui-v3 .dive-header h2 { margin: .3rem 0 .25rem; }
+  .ui-v3 #dive-status:not(:empty) { margin-top: .5rem; }
+}
+.reef-calm.ui-v3 #project-dive { transition-duration: .01ms; }
+@media (max-width: 899.98px) and (max-height: 700px) {
+  /* Short phones: a tighter header leaves the resting sheet a real first paragraph. */
+  .ui-v3 .dive-header { padding-top: 1.1rem; padding-bottom: .6rem; }
+  .ui-v3 .dive-header h2 { font-size: 1.36rem; }
+  .ui-v3 #dive-tagline { font-size: .9rem; line-height: 1.38; }
+}
+/* Without the 3D reef (`?view=projects` or no WebGL) there is no animal to keep in view: the sheet opens tall. */
+@media (max-width: 899.98px) {
+  .ui-v3 body:has(#aquarium:is([data-ready="directory"], [data-ready="fallback"])) #project-dive { height: calc(100dvh - .75rem - env(safe-area-inset-top)); max-height: calc(100dvh - .75rem - env(safe-area-inset-top)); }
+  .ui-v3 body:has(#aquarium:is([data-ready="directory"], [data-ready="fallback"])) .dive-grabber { display: none; }
+}

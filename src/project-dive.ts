@@ -8,6 +8,29 @@ const dialog = document.querySelector<HTMLDialogElement>('#project-dive')!;
 const navigation = document.querySelector<HTMLElement>('#dive-nav')!;
 const content = document.querySelector<HTMLElement>('#dive-content')!;
 const repository = document.querySelector<HTMLAnchorElement>('#dive-repo')!;
+const grabber = dialog.querySelector<HTMLButtonElement>('.dive-grabber')!;
+/* Phone bottom sheet (round 4): it rests low enough to keep the framed animal in view and grows to nearly full
+ * height once you scroll into the details (or tap the grabber); scrolling back to the top lets it settle again.
+ * Desktop keeps the side card. Styles live in style.css (`data-sheet`). */
+const sheetQuery = matchMedia('(max-width: 899.98px)');
+let ignoreScroll = false;
+let lastTop = 0;
+function setSheet(full: boolean) {
+  const value = full && sheetQuery.matches && document.documentElement.classList.contains('ui-v3');
+  if (value) dialog.dataset.sheet = 'full'; else delete dialog.dataset.sheet;
+  grabber.setAttribute('aria-expanded', String(value));
+  grabber.setAttribute('aria-label', value ? 'Show the animal again' : 'Expand project details');
+}
+grabber.addEventListener('click', () => setSheet(dialog.dataset.sheet !== 'full'));
+content.addEventListener('scroll', () => {
+  const top = content.scrollTop;
+  content.classList.toggle('is-scrolled', top > 4);
+  if (ignoreScroll) { ignoreScroll = false; lastTop = top; return; }
+  if (top > 24 && top > lastTop && dialog.dataset.sheet !== 'full') setSheet(true);
+  else if (top <= 0 && lastTop > 0 && dialog.dataset.sheet === 'full') setSheet(false);
+  lastTop = top;
+}, { passive: true });
+sheetQuery.addEventListener('change', () => { if (!sheetQuery.matches) setSheet(false); });
 let returnFocus: HTMLElement | null = null;
 let suppressClose = false;
 let selectedProject = '';
@@ -32,6 +55,7 @@ export function closeProjectFromHistory() {
 }
 
 dialog.addEventListener('close', () => {
+  setSheet(false);
   if (suppressClose) { suppressClose = false; restoreFocus(); return; }
   if (routeOwned && history.state?.reefProject === selectedProject) history.back();
   else {
@@ -283,8 +307,18 @@ export function openProject(project: Project, options: { fromHistory?: boolean; 
     const panel = available[index];
     for (const [i, button] of buttons.entries()) { button.setAttribute('aria-selected', String(i === index)); button.tabIndex = i === index ? 0 : -1; }
     content.setAttribute('aria-labelledby', `dive-tab-${panel.key}`);
-    content.replaceChildren(...panel.render()); content.scrollTop = 0;
+    const credit = details.credit || details.repoNote;
+    const creditNote = credit ? element('p', credit) : null;
+    // Phones show the credit line at the end of each section instead of in the short footer (style.css).
+    if (creditNote) creditNote.className = 'dive-credit-inline';
+    if (content.scrollTop) ignoreScroll = true;
+    content.replaceChildren(...panel.render(), ...(creditNote ? [creditNote] : [])); content.scrollTop = 0;
+    content.classList.remove('is-scrolled'); lastTop = 0;
     content.dataset.section = panel.key;
+    // Keep the selected tab in view when a phone's tab row scrolls sideways.
+    const tab = buttons[index], row = navigation;
+    const left = tab.offsetLeft - row.offsetLeft;
+    if (left < row.scrollLeft || left + tab.offsetWidth > row.scrollLeft + row.clientWidth - 24) row.scrollLeft = left - 16;
     if (updateRoute) writeRoute(project.id, panel.key);
   }
   for (const [index, panel] of available.entries()) {
