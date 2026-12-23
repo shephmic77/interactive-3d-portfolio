@@ -3,6 +3,7 @@ import { projectBriefs } from './project-briefs';
 import { animalIcon, species } from './reef-species';
 import { applyTheme, themesEnabled } from './project-themes';
 import { bindFigureTooltips, projectFigures, type FigureSlot } from './project-figures';
+import './themes/batchC.css';
 
 export { projects };
 
