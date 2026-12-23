@@ -5,6 +5,7 @@ import { applyTheme, themesEnabled } from './project-themes';
 import './themes/batchA.css';
 import { bindFigureTooltips, projectFigures, type FigureSlot } from './project-figures';
 import './themes/batchB.css';
+import './themes/batchC.css';
 
 export { projects };
 
