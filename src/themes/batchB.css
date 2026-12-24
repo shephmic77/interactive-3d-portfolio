@@ -137,6 +137,9 @@
 .thb-rate { display: grid; grid-template-columns: 12.6rem minmax(0, 1fr) 3rem; gap: .7rem; align-items: center; min-height: 1.9rem; }
 .thb-rate-label { display: flex; align-items: center; gap: .45rem; color: #d8eaee; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .thb-rate:not(.thb-rate-foot) .thb-rate-label::before { content: ""; flex-shrink: 0; width: .65rem; height: .65rem; border-radius: 2px; background: var(--sc); }
+.thb-rate:not(.thb-rate-foot) .thb-rate-label { display: grid; grid-template-columns: .65rem minmax(0, 1fr); column-gap: .45rem; row-gap: .05rem; white-space: normal; padding-block: .2rem; }
+.thb-rate-label b { min-width: 0; color: #e2f0f2; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thb-rate-label small { grid-column: 2; color: #a9c3c9; font-size: .68rem; line-height: 1.25; }
 .thb-rate-track { position: relative; display: block; height: 1.3rem; }
 .thb-rate-bar { position: absolute; left: 0; top: 50%; height: .7rem; translate: 0 -50%; border-radius: 0 3px 3px 0; background: var(--sc); }
 .thb-rate-ref { position: absolute; top: -.2rem; bottom: -.2rem; border-left: 1px dashed #ffffff6b; }
@@ -294,6 +297,7 @@
   .thb-board-row.thb-axis .thb-board-label, .thb-board-row.thb-axis .thb-board-value { display: none; }
   .thb-board-row.thb-axis .thb-track { grid-row: 1; }
   .thb-diverge-row { grid-template-columns: 6.6rem minmax(0, 1fr) 2.5rem; gap: .45rem; }
+  .thb-diverge-label { white-space: normal; line-height: 1.15; padding-block: .1rem; }
   .thb-diverge-label { font-size: .7rem; }
   .thb-tick-chart { padding-left: 1.9rem; }
   .thb-tick-plot { height: 9.5rem; }

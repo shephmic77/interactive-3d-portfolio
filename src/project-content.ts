@@ -508,7 +508,7 @@ export const projectDetails: Record<string, ProjectDetails> = {
     ],
     limits:[
       'Only about 15.5% of sessions end in a purchase and precision is 40.8%, so most sessions flagged as likely purchases do not convert.',
-      'Segment sizes, purchase rates by segment and the validation scores of the two models are not reported in the write-up.',
+      'Segment sizes and purchase rates by segment (report Tables 15 and 17) come from a single k-means solution with k = 4; the report notes that k-means is sensitive to skew and outliers and has no uniquely correct k.',
       'The analysis notes flag a preprocessing issue in the KNN cross-validation.',
       'Package versions are not locked and the remote input is not pinned, and a session-level academic analysis does not show future or live performance.',
     ],
@@ -534,6 +534,8 @@ export const projectDetails: Record<string, ProjectDetails> = {
       'Unrated films stay in viewing counts, monthly activity and heatmaps, but are left out of average and median ratings, distributions, rating trends and model training.',
     ],
     tools:['Python','Streamlit','pandas','NumPy','Matplotlib','scikit-learn'],
+    // data/v2 export in the repo: watched.csv 712 rows; diary.csv 250 entries, all rated, mean 3.20, median 3.5.
+    stats:[{label:'Films watched',value:'712'},{label:'Diary entries',value:'250'},{label:'Mean rating',value:'3.20 / 5'},{label:'Median rating',value:'3.5 / 5'}],
     method:[
       {title:'Upload and clean',text:'The app cleans and combines the files from the export.'},
       {title:'Summarise',text:'Total films watched, diary entries, average rating and median rating.'},

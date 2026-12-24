@@ -2,8 +2,8 @@ import { projects, projectDetails, type Chart, type Project } from './project-co
 import { projectBriefs } from './project-briefs';
 import { animalIcon, species } from './reef-species';
 import { applyTheme, themesEnabled } from './project-themes';
+import { bindFigureTooltips, extraCoveredByFigures, projectFigures, type FigureSlot } from './project-figures';
 import './themes/batchA.css';
-import { bindFigureTooltips, projectFigures, type FigureSlot } from './project-figures';
 import './themes/batchB.css';
 import './themes/batchC.css';
 
@@ -258,7 +258,10 @@ export function openProject(project: Project, options: { fromHistory?: boolean; 
   // Theme (themes round 1): accent, texture, motif and chart colours. The card's structure is identical for every
   // project; with `?theme=off` or `?ui=classic` this sets only the species accent, as before.
   applyTheme(dialog, project.id, project.color);
-  const figures = themesEnabled() ? projectFigures[project.id] ?? {} : {};
+  const themed = themesEnabled();
+  const figures = themed ? projectFigures[project.id] ?? {} : {};
+  // With themes on, skip the plain `extra` chart when a themed figure already shows the same content.
+  const extra = details.extra && !(themed && extraCoveredByFigures.has(project.id)) ? details.extra : undefined;
   const figure = (slot: FigureSlot) => figures[slot] ? [figures[slot]!()] : [];
   dialog.querySelector('#dive-index')!.textContent =
     `Dive log ${String(projects.indexOf(project) + 1).padStart(2, '0')} · ${project.category}`;
@@ -302,7 +305,7 @@ export function openProject(project: Project, options: { fromHistory?: boolean; 
       section(labels?.findings || details.titles?.results || 'Findings', details.findings),
       ...(figures.results ? figure('results') : [chartView(details.chart)]),
       ...figure('resultsAfter'),
-      ...(details.extra ? [chartView(details.extra)] : []),
+      ...(extra ? [chartView(extra)] : []),
       ...(details.graphics?.results ?? []).map(chart => chartView(chart)),
     ] },
     { key: 'limits', title: details.tabs?.limits || 'Limits & files', available: !!(details.limits?.length || details.learned?.length || details.next?.length || details.files?.length),

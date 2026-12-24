@@ -9,7 +9,6 @@
 :is(.th-ledger-cell, .th-ledger-score, .th-coin-count, .th-score-tile b, .th-crowd-label, .th-reel-mark, .th-cap-code) { font-variant-numeric: tabular-nums; }
 
 /* =============================================================== For the Realm: parchment, heraldry */
-.theme-v1 #project-dive[data-theme="game"] #dive-title { letter-spacing: .005em; }
 /* Gawain's sprite frames as illuminated plates. */
 .theme-v1 #project-dive[data-theme="game"] .dive-art-gallery > div {
   position: relative; padding: .55rem .4rem .5rem; border-radius: .35rem;
@@ -113,20 +112,20 @@
 
 /* =============================================================== Pluto12: PCB, keycaps */
 .th-pad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; max-width: 34rem; padding: .75rem; border-radius: .6rem;
-  background: linear-gradient(160deg, #1d5a35, #123f27); box-shadow: inset 0 0 0 1px #8fdc7a33, 0 .4rem 1rem #00101a66; }
+  background: linear-gradient(160deg, #15525a, #0e3a40); box-shadow: inset 0 0 0 1px #5fd0d833, 0 .4rem 1rem #00101a66; }
 .th-cap {
   position: relative; display: grid; align-content: end; gap: .15rem; min-height: 4.6rem; padding: .45rem .5rem .5rem; border-radius: .45rem;
-  background: linear-gradient(180deg, #3c9450, var(--th-s1)); box-shadow: 0 3px 0 #1b4d2a, inset 0 1px 0 #ffffff2a;
+  background: linear-gradient(180deg, #1f9aa4, var(--th-s1)); box-shadow: 0 3px 0 #0d4a52, inset 0 1px 0 #ffffff2a;
 }
 .th-cap.is-script { background: linear-gradient(180deg, #d4a24e, var(--th-s2)); box-shadow: 0 3px 0 #6e4f1d, inset 0 1px 0 #ffffff33; outline: 1.5px dashed #fff3d8b3; outline-offset: -5px; }
 .th-cap.is-knob { place-items: center; align-content: center; text-align: center; border-radius: 50%; aspect-ratio: 1; min-height: 0; width: min(100%, 4.8rem); justify-self: center;
-  background: radial-gradient(circle at 40% 35%, #4a5a52, #1b2420 70%); box-shadow: 0 0 0 3px #8fdc7a40, 0 3px 0 #0c1511; }
+  background: radial-gradient(circle at 40% 35%, #4a5a5c, #1a2426 70%); box-shadow: 0 0 0 3px #5fd0d840, 0 3px 0 #0c1511; }
 .th-cap-num { position: absolute; top: .35rem; left: .5rem; color: #ffffffcc; font-size: .68rem; font-weight: 700; }
 .th-cap.is-script .th-cap-num, .th-cap.is-script .th-cap-action, .th-cap.is-script .th-cap-code { color: #1d1406; }
 .th-cap-action { color: #fff; font-size: .78rem; font-weight: 650; line-height: 1.2; }
-.th-cap-code { padding: 0; background: none; color: #e6f6e0; font: 600 .64rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.th-cap-code { padding: 0; background: none; color: #e0f6f6; font: 600 .64rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .th-cap.is-knob .th-cap-action { font-size: .74rem; }
-.th-cap.is-knob .th-cap-code { color: #b9d8b0; }
+.th-cap.is-knob .th-cap-code { color: #b0d8da; }
 .th-key--pad { background: var(--th-s1); }
 .th-key--script { background: var(--th-s2); outline: 1.5px dashed #fff3d8; outline-offset: -3px; }
 
@@ -159,7 +158,7 @@
 .th-fig--dims .th-dims-axis { position: relative; height: 1.3rem; margin-left: calc(30% + .8rem); }
 .th-sheets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .55rem; }
 .th-sheet { position: relative; display: grid; align-content: end; min-height: 5.2rem; border: 1px solid color-mix(in srgb, var(--dive-accent) 45%, transparent); background:
-  linear-gradient(#8cbcff14 1px, #0000 1px) 0 0 / 12px 12px, linear-gradient(90deg, #8cbcff14 1px, #0000 1px) 0 0 / 12px 12px; }
+  linear-gradient(#c9d8f214 1px, #0000 1px) 0 0 / 12px 12px, linear-gradient(90deg, #c9d8f214 1px, #0000 1px) 0 0 / 12px 12px; }
 .th-sheet::before { content: ""; position: absolute; inset: .3rem; border: 1px solid color-mix(in srgb, var(--dive-accent) 22%, transparent); pointer-events: none; }
 .th-sheet-block { position: relative; display: grid; gap: .1rem; margin: 0 .3rem .3rem; padding: .35rem .45rem; border-top: 1px solid color-mix(in srgb, var(--dive-accent) 45%, transparent); background: #08263ae6; }
 .th-sheet-no { color: var(--dive-accent); font: 600 .62rem/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; }
@@ -167,7 +166,6 @@
 .th-sheet-sub { color: #b4ccd4; font-size: .68rem; }
 
 /* =============================================================== Skill Issue: noir, two phones */
-.theme-v1 #project-dive[data-theme="skillissue"] #dive-title { letter-spacing: .01em; }
 .th-duo { display: grid; justify-items: center; gap: 0; text-align: center; }
 .th-duo-phones { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; width: 100%; }
 .th-duo-phone { display: grid; gap: .2rem; padding: .7rem .8rem .8rem; border-radius: 1rem; border: 1.5px solid #e4e6ec66; background: #ffffff06; }

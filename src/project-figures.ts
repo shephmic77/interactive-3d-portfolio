@@ -10,7 +10,7 @@
  */
 import { figures as batchAFigures } from './themes/batchA';
 import { figures as batchBFigures } from './themes/batchB';
-import { figures as batchC } from './themes/batchC';
+import { figures as batchCFigures } from './themes/batchC';
 export type FigureSlot = 'evidence' | 'scope' | 'method' | 'results' | 'resultsAfter';
 
 type Table = { head: string[]; rows: (string | number)[][] };
@@ -411,8 +411,17 @@ export const projectFigures: Record<string, Partial<Record<FigureSlot, () => HTM
   gas: { evidence: gasPipeline, method: gasScale, results: gasDemo },
   singapore: { evidence: singaporeAreas, results: singaporeHappiness, resultsAfter: singaporeOwnership },
   ...batchBFigures,
-  ...batchC,
+  ...batchCFigures,
 };
+
+/* Cards whose themed figures already show everything in the card's plain `extra` chart. With themes on, that chart is
+ * left out so the same numbers don't appear twice; `?theme=off` and `?ui=classic` render it exactly as before.
+ *   kaggle      kaggleScores (Overview) shows the three MSE scores of "Same recipe, three different scores".
+ *   game        realmLedger (Results) ends with the 310/400 and 256/400 totals of "Recorded Chapel draft win rates".
+ *   skillissue  skillDuo (Method) carries the Runner and Gunner controls of "Two phones, one raccoon coat".
+ *   purchase    purchaseSegments (Results) names the four segments of "Four shopper segments", with their defining
+ *               traits in its tooltips and table. */
+export const extraCoveredByFigures: ReadonlySet<string> = new Set(['kaggle', 'game', 'skillissue', 'purchase']);
 
 /* One shared tooltip for figure marks (hover / pen). Keyboard and screen-reader users get the same values from each
  * figure's text summary and its "Show the numbers" table. */

@@ -8,9 +8,11 @@
  * Every number in a figure is copied from the project's own repository (or, for the Engineering Portfolio, which has
  * no repository, from the card's own content); the comment above each figure and its Source line name the file.
  *
- * Contrast (against the card glass, #0a2d40): accents game 8.6, kotc 6.85, macropad 8.68, engineering 7.35,
- * skillissue 11.5; every onFill on its fill is >= 7.6:1. Chart palettes went through the dataviz validator
- * (skillissue #e0525e/#4a8fe8 passes all checks; macropad #33844a/#c29040 passes CVD at ΔE 9.0 and is always backed
+ * Contrast (against the card glass, #0a2d40): accents game 9.2, kotc 5.8 (court vermilion), macropad 5.0 (solder-mask
+ * teal), engineering 10.8 (pale blueprint), skillissue 7.4 (neon pink on noir); every onFill on its fill is >= 5.7:1.
+ * Accents were re-picked in the merge QA as one plan across all 21 cards (CIEDE2000 >= 13.7 between any two).
+ * Chart palettes went through the dataviz validator
+ * (skillissue #e0525e/#4a8fe8 passes all checks; macropad #0e7f8a/#c29040 passes CVD at ΔE 17 and is always backed
  * by text labels and a dashed outline; the game's ledger uses a one-hue gold ramp that passes the ordinal checks;
  * kotc uses one accent against a hatched grey, labelled on every bar).
  */
@@ -68,11 +70,11 @@ const parchment = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="260" heigh
   <rect width="260" height="260" filter="url(#p)" opacity=".2"/>
   <path d="M0 64H260M0 128H260M0 192H260" stroke="#e8d6a8" stroke-opacity=".028"/>
 </svg>`);
-const crest = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 220" fill="none" stroke="#e9c46a" stroke-linejoin="round">
-  <path d="M88 26l10 14 12-18 10 18 12-18 10 18 10-14v22H88Z" fill="#e9c46a" fill-opacity=".55" stroke-opacity=".8"/>
+const crest = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 220" fill="none" stroke="#fcc848" stroke-linejoin="round">
+  <path d="M88 26l10 14 12-18 10 18 12-18 10 18 10-14v22H88Z" fill="#fcc848" fill-opacity=".55" stroke-opacity=".8"/>
   <path d="M74 58h92v54c0 40-22 70-46 86-24-16-46-46-46-86Z" stroke-width="3" stroke-opacity=".75"/>
   <path d="M82 66h76v46c0 34-18 60-38 74-20-14-38-40-38-74Z" stroke-opacity=".35"/>
-  <path d="M82 128l38-30 38 30v16l-38-30-38 30Z" fill="#e9c46a" fill-opacity=".4" stroke-opacity=".5"/>
+  <path d="M82 128l38-30 38 30v16l-38-30-38 30Z" fill="#fcc848" fill-opacity=".4" stroke-opacity=".5"/>
   <circle cx="120" cy="158" r="9" stroke-opacity=".5"/>
   <path d="M30 120c14-6 28-6 40 0M170 120c12-6 26-6 40 0" stroke-opacity=".3"/>
   <path d="M22 104c10 18 24 30 48 34M218 104c-10 18-24 30-48 34" stroke-opacity=".22"/>
@@ -85,16 +87,16 @@ const asphalt = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="220" height=
 </svg>`);
 const courtCrown = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" fill="none">
   <g stroke="#f3e2c4" stroke-opacity=".22" stroke-width="2"><path d="M20 200V150a130 130 0 0 1 260 0v50"/><path d="M104 200V96h92v104"/><path d="M118 96a32 32 0 0 1 64 0"/></g>
-  <path d="M112 72l-8-40 26 20 20-30 20 30 26-20-8 40Z" fill="#f6a43a" fill-opacity=".72"/>
-  <path d="M112 72h76v10h-76Z" fill="#f6a43a" fill-opacity=".5"/>
+  <path d="M112 72l-8-40 26 20 20-30 20 30 26-20-8 40Z" fill="#f9835c" fill-opacity=".72"/>
+  <path d="M112 72h76v10h-76Z" fill="#f9835c" fill-opacity=".5"/>
 </svg>`);
 
 /* Pluto12 Macropad: PCB traces with vias, and the 4 × 3 keycap grid with the knob top left. */
-const pcb = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none" stroke="#bff0b0" stroke-opacity=".055" stroke-width="2">
+const pcb = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none" stroke="#b0eef0" stroke-opacity=".055" stroke-width="2">
   <path d="M0 40h70l30 30h60l20-20h60M0 120h40l40-40h40M120 240v-60l30-30h90M60 240v-40l-30-30H0M180 0v30l20 20h40M200 240v-30l-20-20h-40"/>
-  <g fill="#bff0b0" fill-opacity=".05"><circle cx="70" cy="40" r="4"/><circle cx="160" cy="70" r="4"/><circle cx="120" cy="80" r="4"/><circle cx="150" cy="150" r="4"/><circle cx="30" cy="170" r="4"/><circle cx="200" cy="50" r="4"/><circle cx="140" cy="190" r="4"/></g>
+  <g fill="#b0eef0" fill-opacity=".05"><circle cx="70" cy="40" r="4"/><circle cx="160" cy="70" r="4"/><circle cx="120" cy="80" r="4"/><circle cx="150" cy="150" r="4"/><circle cx="30" cy="170" r="4"/><circle cx="200" cy="50" r="4"/><circle cx="140" cy="190" r="4"/></g>
 </svg>`);
-const keycaps = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 176" fill="none" stroke="#e8f5e4" stroke-width="2">
+const keycaps = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 176" fill="none" stroke="#e2f5f5" stroke-width="2">
   <circle cx="28" cy="28" r="20" stroke-opacity=".5"/><path d="M28 12v8" stroke-opacity=".5"/>
   <g stroke-opacity=".38"><rect x="64" y="8" width="44" height="40" rx="6"/><rect x="122" y="8" width="44" height="40" rx="6"/><rect x="180" y="8" width="44" height="40" rx="6"/>
   <rect x="6" y="66" width="44" height="40" rx="6" stroke="#e8b45a" stroke-opacity=".6"/><rect x="64" y="66" width="44" height="40" rx="6"/><rect x="122" y="66" width="44" height="40" rx="6"/><rect x="180" y="66" width="44" height="40" rx="6" stroke="#e8b45a" stroke-opacity=".6"/>
@@ -102,17 +104,17 @@ const keycaps = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 17
 </svg>`);
 
 /* Engineering Portfolio: blueprint grid and a dimensioned bearing outline (no measurements are given, so none drawn). */
-const blueprint = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" fill="none" stroke="#a9cfff">
+const blueprint = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" fill="none" stroke="#c9d8f2">
   <path d="M0 .5H120M.5 0V120" stroke-opacity=".07"/>
   <path d="M0 24.5H120M0 48.5H120M0 72.5H120M0 96.5H120M24.5 0V120M48.5 0V120M72.5 0V120M96.5 0V120" stroke-opacity=".03"/>
 </svg>`);
-const bearing = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 200" fill="none" stroke="#a9cfff">
+const bearing = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 200" fill="none" stroke="#c9d8f2">
   <g stroke-opacity=".5" stroke-width="2"><circle cx="150" cy="100" r="70"/><circle cx="150" cy="100" r="30"/></g>
   <g stroke-opacity=".32"><circle cx="150" cy="100" r="58"/><circle cx="150" cy="100" r="42"/>
   <circle cx="150" cy="50" r="8"/><circle cx="150" cy="150" r="8"/><circle cx="100" cy="100" r="8"/><circle cx="200" cy="100" r="8"/><circle cx="115" cy="65" r="8"/><circle cx="185" cy="135" r="8"/><circle cx="185" cy="65" r="8"/><circle cx="115" cy="135" r="8"/></g>
   <path d="M150 14v172M64 100h172" stroke-opacity=".28" stroke-dasharray="14 4 3 4"/>
-  <g stroke-opacity=".42"><path d="M80 186h140M80 180v12M220 180v12"/><path d="M80 186l8-3v6ZM220 186l-8-3v6Z" fill="#a9cfff" fill-opacity=".42"/>
-  <path d="M40 30v140M34 30h12M34 170h12"/><path d="M40 30l-3 8h6ZM40 170l-3-8h6Z" fill="#a9cfff" fill-opacity=".42"/></g>
+  <g stroke-opacity=".42"><path d="M80 186h140M80 180v12M220 180v12"/><path d="M80 186l8-3v6ZM220 186l-8-3v6Z" fill="#c9d8f2" fill-opacity=".42"/>
+  <path d="M40 30v140M34 30h12M34 170h12"/><path d="M40 30l-3 8h6ZM40 170l-3-8h6Z" fill="#c9d8f2" fill-opacity=".42"/></g>
 </svg>`);
 
 /* Skill Issue: noir rain streaks over film grain, and two phones driving one fedora-wearing body. */
@@ -125,7 +127,7 @@ const duoPhones = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 
   <g stroke-opacity=".45" stroke-width="2"><rect x="22" y="58" width="52" height="92" rx="9"/><rect x="226" y="58" width="52" height="92" rx="9"/></g>
   <g stroke-opacity=".5"><path d="M48 92v24M36 104h24"/><circle cx="252" cy="104" r="11"/><path d="M252 87v9M252 112v9M235 104h9M260 104h9"/></g>
   <path d="M78 104C104 104 112 128 132 136M222 104C196 104 188 80 168 72" stroke-opacity=".28" stroke-dasharray="3 5"/>
-  <path d="M126 60h48l-6-18h-36Z M114 60h72" fill="#e4e6ec" fill-opacity=".38" stroke-opacity=".4"/>
+  <path d="M126 60h48l-6-18h-36Z M114 60h72" fill="#faa0b5" fill-opacity=".38" stroke-opacity=".4"/>
   <path d="M132 66h36l10 104h-56Z" fill="#e4e6ec" fill-opacity=".12" stroke-opacity=".36"/>
   <path d="M150 66v104M136 178v14M164 178v14" stroke-opacity=".32"/>
   <circle cx="252" cy="104" r="2.5" fill="#ff6470" fill-opacity=".8" stroke="none"/><circle cx="48" cy="104" r="2.5" fill="#5aa8ff" fill-opacity=".8" stroke="none"/>
@@ -141,7 +143,7 @@ const glyphs = {
 
 export const themes: Record<string, ProjectTheme> = {
   game: {
-    accent: '#e9c46a', fill: '#e2b84f', onFill: '#1d1406', secondary: '#e8dcc0', tint: '#c9a24a',
+    accent: '#fcc848', fill: '#fcc848', onFill: '#1d1406', secondary: '#e8dcc0', tint: '#d9a520',
     /* One-hue gold ramp (ordinal; validated) for the Chapel ledger. */
     series: ['#e6bd52', '#bf9b42', '#9a7d36', '#7a6430'],
     texture: parchment, textureSize: '260px 260px',
@@ -149,29 +151,29 @@ export const themes: Record<string, ProjectTheme> = {
     glyph: glyphs.shield,
   },
   kotc: {
-    accent: '#ff9a5a', fill: '#f08a4b', onFill: '#1a0d05', secondary: '#f3e2c4', tint: '#e0632f',
-    series: ['#ff9a5a', '#8fa4ad'],
+    accent: '#f9835c', fill: '#f9835c', onFill: '#1a0d05', secondary: '#f3e2c4', tint: '#d9502e',
+    series: ['#f9835c', '#8fa4ad'],
     texture: asphalt, textureSize: '220px 220px',
     motif: courtCrown, motifSize: 'auto 112%', motifPosition: 'right 3rem bottom -.4rem', motifOpacity: .34,
     glyph: glyphs.ball,
   },
   macropad: {
-    accent: '#8fdc7a', fill: '#8fdc7a', onFill: '#062130', secondary: '#e8b45a', tint: '#2f8f4a',
-    /* Key roles: runs on the pad (solder-mask green), needs the Windows script (copper). Labelled on every key. */
-    series: ['#33844a', '#c29040'],
+    accent: '#1fa8b2', fill: '#1fa8b2', onFill: '#062130', secondary: '#e8b45a', tint: '#1a7f88',
+    /* Key roles: runs on the pad (solder-mask teal), needs the Windows script (copper). Labelled on every key. */
+    series: ['#0e7f8a', '#c29040'],
     texture: pcb, textureSize: '240px 240px',
     motif: keycaps, motifSize: 'auto 74%', motifPosition: 'right 5.2rem center', motifOpacity: .3,
     glyph: glyphs.keycap,
   },
   engineering: {
-    accent: '#8cbcff', fill: '#8cbcff', onFill: '#062130', secondary: '#f0f4fa', tint: '#3a6fc4',
-    series: ['#8cbcff', '#f0f4fa'],
+    accent: '#d7e0f2', fill: '#d7e0f2', onFill: '#062130', secondary: '#8cbcff', tint: '#3a6fc4',
+    series: ['#d7e0f2', '#5b8fe0'],
     texture: blueprint, textureSize: '120px 120px',
     motif: bearing, motifSize: 'auto 118%', motifPosition: 'right 3rem center', motifOpacity: .5,
     glyph: glyphs.square,
   },
   skillissue: {
-    accent: '#e4e6ec', fill: '#e4e6ec', onFill: '#0b0b0f', secondary: '#ff6470', tint: '#8e96a8',
+    accent: '#faa0b5', fill: '#faa0b5', onFill: '#0b0b0f', secondary: '#c9ced8', tint: '#b0607a',
     /* The game's two team colours: the only saturated hues in its noir palette (validated pair). */
     series: ['#e0525e', '#4a8fe8', '#b9bfcb'],
     texture: noir, textureSize: '200px 200px',

@@ -6,9 +6,10 @@
  * a header motif, a heading glyph and figure colours; the card skeleton never changes. Every figure number is copied
  * from the project's own repository, and the comment above each figure names the file (also in its Source line).
  *
- * Hues (one per card, distinct from FutWAR crimson, GAS teal and Singapore orchid): Kaggle medal gold, stock-market
- * green, Purchase violet, Spotify lime, Letterboxd orange, RAG azure, AI Safety paper white (a neutral "document" theme).
- * Contrast on the glass (#0a2d40): every accent >= 6.7:1, every onFill on its fill >= 7.7:1 (theme-tools/contrast.py).
+ * Hues (one per card, re-picked in the merge QA as one plan across all 21 cards; every pair of accents is at least
+ * CIEDE2000 13.7 apart): Kaggle brand blue, market jade, Purchase periwinkle, Spotify green, Letterboxd green (its brand
+ * green, lightened), RAG terminal cyan, AI Safety warm paper (a neutral "document" theme).
+ * Contrast on the glass (#0a2d40): every accent >= 5.1:1, every onFill on its fill >= 5.9:1 (theme-tools/contrast.py).
  * Chart palettes were run through the dataviz validator; marks are always direct-labelled. The stock card's green/red
  * pair is below the CVD floor on its own, so direction is also shown by ▲/▼, the sign and the side of the zero line.
  */
@@ -21,52 +22,52 @@ const svg = (markup: string) => `url("data:image/svg+xml,${encodeURIComponent(ma
 
 /* Kaggle: leaderboard rows, and a podium with the winner's block in front. */
 const leaderboardRows = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="96" fill="none">
-  <rect y="0" width="400" height="48" fill="#f2c94c" fill-opacity=".018"/><path d="M0 47.5H400" stroke="#f2c94c" stroke-opacity=".04"/>
+  <rect y="0" width="400" height="48" fill="#0cb9f3" fill-opacity=".018"/><path d="M0 47.5H400" stroke="#0cb9f3" stroke-opacity=".04"/>
 </svg>`);
 const podium = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 130">
-  <g fill="#f2c94c"><rect x="96" y="44" width="68" height="86" rx="3" fill-opacity=".34"/></g>
+  <g fill="#0cb9f3"><rect x="96" y="44" width="68" height="86" rx="3" fill-opacity=".34"/></g>
   <g fill="#b9c6cf"><rect x="26" y="70" width="68" height="60" rx="3" fill-opacity=".2"/></g>
   <g fill="#d6935a"><rect x="166" y="88" width="68" height="42" rx="3" fill-opacity=".2"/></g>
   <g font-family="Georgia, serif" font-weight="700" text-anchor="middle" fill="#0a2d40" fill-opacity=".75">
     <text x="130" y="96" font-size="34">1</text><text x="60" y="112" font-size="24">2</text><text x="200" y="120" font-size="20">3</text></g>
-  <path d="M130 8l4.6 9.4 10.4 1.5-7.5 7.3 1.8 10.3-9.3-4.9-9.3 4.9 1.8-10.3-7.5-7.3 10.4-1.5Z" fill="#f2c94c" fill-opacity=".55"/>
+  <path d="M130 8l4.6 9.4 10.4 1.5-7.5 7.3 1.8 10.3-9.3-4.9-9.3 4.9 1.8-10.3-7.5-7.3 10.4-1.5Z" fill="#0cb9f3" fill-opacity=".55"/>
 </svg>`);
 
 /* Stock: ticker candlesticks, and a rising price line with candles. */
 const candles = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" fill="none" stroke-opacity=".05">
-  <g stroke="#4fd69c"><path d="M30 40V96M70 70V130M150 20V70M190 110V160"/></g>
-  <g fill="#4fd69c" fill-opacity=".03"><rect x="26" y="52" width="8" height="30"/><rect x="146" y="30" width="8" height="26"/></g>
-  <g stroke="#ff7a7a"><path d="M110 50V110M220 30V80"/></g>
-  <g fill="#ff7a7a" fill-opacity=".025"><rect x="66" y="84" width="8" height="30"/><rect x="106" y="62" width="8" height="30"/><rect x="186" y="122" width="8" height="24"/><rect x="216" y="40" width="8" height="26"/></g>
+  <g stroke="#18b080"><path d="M30 40V96M70 70V130M150 20V70M190 110V160"/></g>
+  <g fill="#18b080" fill-opacity=".03"><rect x="26" y="52" width="8" height="30"/><rect x="146" y="30" width="8" height="26"/></g>
+  <g stroke="#ff7aa8"><path d="M110 50V110M220 30V80"/></g>
+  <g fill="#ff7aa8" fill-opacity=".025"><rect x="66" y="84" width="8" height="30"/><rect x="106" y="62" width="8" height="30"/><rect x="186" y="122" width="8" height="24"/><rect x="216" y="40" width="8" height="26"/></g>
 </svg>`);
 const ticker = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120" fill="none">
-  <g stroke="#4fd69c" stroke-opacity=".22" stroke-width="1"><path d="M0 100H300M0 70H300M0 40H300" stroke-dasharray="2 6"/></g>
-  <g stroke-width="2"><path d="M40 70V100M100 58V92M160 64V96M220 34V66M260 20V50" stroke="#4fd69c" stroke-opacity=".4"/><path d="M130 52V84M190 44V78" stroke="#ff7a7a" stroke-opacity=".35"/></g>
-  <g fill="#4fd69c" fill-opacity=".3"><rect x="35" y="78" width="10" height="16"/><rect x="95" y="64" width="10" height="20"/><rect x="155" y="70" width="10" height="18"/><rect x="215" y="40" width="10" height="18"/><rect x="255" y="26" width="10" height="16"/></g>
-  <g fill="#ff7a7a" fill-opacity=".26"><rect x="125" y="58" width="10" height="16"/><rect x="185" y="50" width="10" height="18"/></g>
-  <path d="M10 104L70 86 130 74 190 66 250 32 290 16" stroke="#4fd69c" stroke-opacity=".55" stroke-width="2.2"/>
-  <path d="M276 12l16 2-8 14" stroke="#4fd69c" stroke-opacity=".55" stroke-width="2.2" stroke-linejoin="round"/>
+  <g stroke="#2cc492" stroke-opacity=".22" stroke-width="1"><path d="M0 100H300M0 70H300M0 40H300" stroke-dasharray="2 6"/></g>
+  <g stroke-width="2"><path d="M40 70V100M100 58V92M160 64V96M220 34V66M260 20V50" stroke="#2cc492" stroke-opacity=".4"/><path d="M130 52V84M190 44V78" stroke="#ff7aa8" stroke-opacity=".35"/></g>
+  <g fill="#2cc492" fill-opacity=".3"><rect x="35" y="78" width="10" height="16"/><rect x="95" y="64" width="10" height="20"/><rect x="155" y="70" width="10" height="18"/><rect x="215" y="40" width="10" height="18"/><rect x="255" y="26" width="10" height="16"/></g>
+  <g fill="#ff7aa8" fill-opacity=".26"><rect x="125" y="58" width="10" height="16"/><rect x="185" y="50" width="10" height="18"/></g>
+  <path d="M10 104L70 86 130 74 190 66 250 32 290 16" stroke="#2cc492" stroke-opacity=".55" stroke-width="2.2"/>
+  <path d="M276 12l16 2-8 14" stroke="#2cc492" stroke-opacity=".55" stroke-width="2.2" stroke-linejoin="round"/>
 </svg>`);
 
 /* Purchase: a receipt grid with a perforated tear line, and a cart at the end of a dotted path. */
 const receiptGrid = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="168" height="168" fill="none">
-  <g fill="#c8bfff" fill-opacity=".07"><circle cx="12" cy="12" r="1"/><circle cx="54" cy="12" r="1"/><circle cx="96" cy="12" r="1"/><circle cx="138" cy="12" r="1"/>
+  <g fill="#cfd5ff" fill-opacity=".07"><circle cx="12" cy="12" r="1"/><circle cx="54" cy="12" r="1"/><circle cx="96" cy="12" r="1"/><circle cx="138" cy="12" r="1"/>
   <circle cx="12" cy="54" r="1"/><circle cx="54" cy="54" r="1"/><circle cx="96" cy="54" r="1"/><circle cx="138" cy="54" r="1"/>
   <circle cx="12" cy="96" r="1"/><circle cx="54" cy="96" r="1"/><circle cx="96" cy="96" r="1"/><circle cx="138" cy="96" r="1"/>
   <circle cx="12" cy="138" r="1"/><circle cx="54" cy="138" r="1"/><circle cx="96" cy="138" r="1"/><circle cx="138" cy="138" r="1"/></g>
-  <path d="M0 160H168" stroke="#c8bfff" stroke-opacity=".04" stroke-dasharray="4 5"/>
+  <path d="M0 160H168" stroke="#cfd5ff" stroke-opacity=".04" stroke-dasharray="4 5"/>
 </svg>`);
 const cartPath = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 120" fill="none">
-  <path d="M8 96C50 96 60 40 104 44s56 50 96 30" stroke="#a99bff" stroke-opacity=".38" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/>
-  <g fill="#a99bff" fill-opacity=".4"><circle cx="8" cy="96" r="3"/><circle cx="104" cy="44" r="3"/></g>
-  <g stroke="#c8bfff" stroke-opacity=".5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M8 96C50 96 60 40 104 44s56 50 96 30" stroke="#a8b2fb" stroke-opacity=".38" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/>
+  <g fill="#a8b2fb" fill-opacity=".4"><circle cx="8" cy="96" r="3"/><circle cx="104" cy="44" r="3"/></g>
+  <g stroke="#cfd5ff" stroke-opacity=".5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
     <path d="M206 34h12l12 46h40l8-32h-54"/><path d="M226 64h48"/></g>
-  <g fill="#c8bfff" fill-opacity=".5"><circle cx="236" cy="94" r="6"/><circle cx="266" cy="94" r="6"/></g>
+  <g fill="#cfd5ff" fill-opacity=".5"><circle cx="236" cy="94" r="6"/><circle cx="266" cy="94" r="6"/></g>
   <g fill="#f0d070" fill-opacity=".5"><rect x="238" y="30" width="12" height="14" rx="2"/><rect x="254" y="24" width="12" height="20" rx="2"/></g>
 </svg>`);
 
 /* Spotify: a faint waveform, and a stack of playlist cards. */
-const waveform = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="360" height="120" fill="#d7ef8f" fill-opacity=".03">
+const waveform = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="360" height="120" fill="#b9e59a" fill-opacity=".03">
   <rect x="4" y="52" width="4" height="16" rx="2"/><rect x="14" y="44" width="4" height="32" rx="2"/><rect x="24" y="36" width="4" height="48" rx="2"/><rect x="34" y="48" width="4" height="24" rx="2"/>
   <rect x="44" y="30" width="4" height="60" rx="2"/><rect x="54" y="42" width="4" height="36" rx="2"/><rect x="64" y="54" width="4" height="12" rx="2"/><rect x="74" y="40" width="4" height="40" rx="2"/>
   <rect x="84" y="26" width="4" height="68" rx="2"/><rect x="94" y="38" width="4" height="44" rx="2"/><rect x="104" y="50" width="4" height="20" rx="2"/><rect x="114" y="46" width="4" height="28" rx="2"/>
@@ -74,56 +75,56 @@ const waveform = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="360" height
   <rect x="224" y="40" width="4" height="40" rx="2"/><rect x="234" y="52" width="4" height="16" rx="2"/><rect x="244" y="36" width="4" height="48" rx="2"/><rect x="254" y="46" width="4" height="28" rx="2"/>
 </svg>`);
 const playlistStack = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 130" fill="none">
-  <rect x="64" y="10" width="140" height="84" rx="10" fill="#c2e85a" fill-opacity=".07" stroke="#c2e85a" stroke-opacity=".18"/>
-  <rect x="50" y="24" width="140" height="84" rx="10" fill="#0a2d40" fill-opacity=".5" stroke="#c2e85a" stroke-opacity=".24"/>
-  <rect x="36" y="38" width="140" height="84" rx="10" fill="#0a2d40" fill-opacity=".6" stroke="#c2e85a" stroke-opacity=".38"/>
-  <circle cx="64" cy="66" r="14" fill="#c2e85a" fill-opacity=".45"/><path d="M60 59v14l11-7Z" fill="#0a2d40" fill-opacity=".8"/>
-  <g stroke="#e8f5c4" stroke-opacity=".32" stroke-width="3" stroke-linecap="round"><path d="M90 60h66M90 72h44M52 98h104M52 110h76"/></g>
+  <rect x="64" y="10" width="140" height="84" rx="10" fill="#7bc443" fill-opacity=".07" stroke="#7bc443" stroke-opacity=".18"/>
+  <rect x="50" y="24" width="140" height="84" rx="10" fill="#0a2d40" fill-opacity=".5" stroke="#7bc443" stroke-opacity=".24"/>
+  <rect x="36" y="38" width="140" height="84" rx="10" fill="#0a2d40" fill-opacity=".6" stroke="#7bc443" stroke-opacity=".38"/>
+  <circle cx="64" cy="66" r="14" fill="#7bc443" fill-opacity=".45"/><path d="M60 59v14l11-7Z" fill="#0a2d40" fill-opacity=".8"/>
+  <g stroke="#d6efc4" stroke-opacity=".32" stroke-width="3" stroke-linecap="round"><path d="M90 60h66M90 72h44M52 98h104M52 110h76"/></g>
 </svg>`);
 
 /* Letterboxd: film-strip perforations, and a strip of frames under a five-star row. */
-const filmPerf = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="200" fill="#ffc8a0" fill-opacity=".022">
+const filmPerf = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="144" height="200" fill="#b8f5d2" fill-opacity=".022">
   <rect x="6" y="6" width="14" height="10" rx="2"/><rect x="42" y="6" width="14" height="10" rx="2"/><rect x="78" y="6" width="14" height="10" rx="2"/><rect x="114" y="6" width="14" height="10" rx="2"/>
   <rect x="6" y="184" width="14" height="10" rx="2"/><rect x="42" y="184" width="14" height="10" rx="2"/><rect x="78" y="184" width="14" height="10" rx="2"/><rect x="114" y="184" width="14" height="10" rx="2"/>
 </svg>`);
 const filmStars = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 120" fill="none">
-  <rect x="20" y="54" width="250" height="56" rx="4" fill="#ff9a4a" fill-opacity=".08" stroke="#ff9a4a" stroke-opacity=".22"/>
+  <rect x="20" y="54" width="250" height="56" rx="4" fill="#66f6aa" fill-opacity=".08" stroke="#66f6aa" stroke-opacity=".22"/>
   <g fill="#0a2d40" fill-opacity=".55"><rect x="30" y="58" width="9" height="6" rx="1.5"/><rect x="58" y="58" width="9" height="6" rx="1.5"/><rect x="86" y="58" width="9" height="6" rx="1.5"/><rect x="114" y="58" width="9" height="6" rx="1.5"/><rect x="142" y="58" width="9" height="6" rx="1.5"/><rect x="170" y="58" width="9" height="6" rx="1.5"/><rect x="198" y="58" width="9" height="6" rx="1.5"/><rect x="226" y="58" width="9" height="6" rx="1.5"/><rect x="254" y="58" width="9" height="6" rx="1.5"/>
   <rect x="30" y="100" width="9" height="6" rx="1.5"/><rect x="58" y="100" width="9" height="6" rx="1.5"/><rect x="86" y="100" width="9" height="6" rx="1.5"/><rect x="114" y="100" width="9" height="6" rx="1.5"/><rect x="142" y="100" width="9" height="6" rx="1.5"/><rect x="170" y="100" width="9" height="6" rx="1.5"/><rect x="198" y="100" width="9" height="6" rx="1.5"/><rect x="226" y="100" width="9" height="6" rx="1.5"/><rect x="254" y="100" width="9" height="6" rx="1.5"/></g>
-  <g stroke="#ff9a4a" stroke-opacity=".2"><path d="M100 68V96M180 68V96"/></g>
-  <g fill="#ff9a4a" fill-opacity=".42">
+  <g stroke="#66f6aa" stroke-opacity=".2"><path d="M100 68V96M180 68V96"/></g>
+  <g fill="#66f6aa" fill-opacity=".42">
     <path id="s" d="M120 14l4.2 8.6 9.4 1.4-6.8 6.6 1.6 9.4-8.4-4.4-8.4 4.4 1.6-9.4-6.8-6.6 9.4-1.4Z"/>
     <path d="M150 14l4.2 8.6 9.4 1.4-6.8 6.6 1.6 9.4-8.4-4.4-8.4 4.4 1.6-9.4-6.8-6.6 9.4-1.4Z"/>
     <path d="M180 14l4.2 8.6 9.4 1.4-6.8 6.6 1.6 9.4-8.4-4.4-8.4 4.4 1.6-9.4-6.8-6.6 9.4-1.4Z"/>
     <path d="M210 14l4.2 8.6 9.4 1.4-6.8 6.6 1.6 9.4-8.4-4.4-8.4 4.4 1.6-9.4-6.8-6.6 9.4-1.4Z"/></g>
-  <path d="M240 14l4.2 8.6 9.4 1.4-6.8 6.6 1.6 9.4-8.4-4.4-8.4 4.4 1.6-9.4-6.8-6.6 9.4-1.4Z" stroke="#ff9a4a" stroke-opacity=".42" stroke-width="1.4"/>
+  <path d="M240 14l4.2 8.6 9.4 1.4-6.8 6.6 1.6 9.4-8.4-4.4-8.4 4.4 1.6-9.4-6.8-6.6 9.4-1.4Z" stroke="#66f6aa" stroke-opacity=".42" stroke-width="1.4"/>
 </svg>`);
 
 /* RAG: embedding dots on a faint vector grid, and a query point linked to its nearest neighbours. */
-const embeddingDots = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" fill="#9fd0ff">
-  <path d="M0 110H220M110 0V220" stroke="#9fd0ff" stroke-opacity=".025"/>
+const embeddingDots = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="220" height="220" fill="#a8eefc">
+  <path d="M0 110H220M110 0V220" stroke="#a8eefc" stroke-opacity=".025"/>
   <g fill-opacity=".07"><circle cx="24" cy="30" r="1.4"/><circle cx="62" cy="18" r="1.4"/><circle cx="150" cy="40" r="1.4"/><circle cx="190" cy="76" r="1.4"/><circle cx="40" cy="92" r="1.4"/>
   <circle cx="88" cy="140" r="1.4"/><circle cx="132" cy="96" r="1.4"/><circle cx="176" cy="160" r="1.4"/><circle cx="20" cy="176" r="1.4"/><circle cx="120" cy="198" r="1.4"/><circle cx="204" cy="204" r="1.4"/><circle cx="70" cy="64" r="1.4"/></g>
 </svg>`);
 const retrievalPath = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 130" fill="none">
-  <circle cx="150" cy="64" r="50" stroke="#6cb8ff" stroke-opacity=".22" stroke-dasharray="3 5"/>
-  <g stroke="#6cb8ff" stroke-opacity=".4" stroke-width="1.4"><path d="M150 64L118 38M150 64L186 46M150 64L170 100M150 64L124 88"/></g>
-  <g fill="#6cb8ff" fill-opacity=".55"><circle cx="118" cy="38" r="5"/><circle cx="186" cy="46" r="5"/><circle cx="170" cy="100" r="5"/><circle cx="124" cy="88" r="5"/></g>
-  <g fill="#9fd0ff" fill-opacity=".2"><circle cx="40" cy="30" r="4"/><circle cx="70" cy="100" r="4"/><circle cx="222" cy="112" r="4"/><circle cx="218" cy="18" r="4"/><circle cx="84" cy="56" r="4"/><circle cx="34" cy="78" r="4"/></g>
+  <circle cx="150" cy="64" r="50" stroke="#56e3fc" stroke-opacity=".22" stroke-dasharray="3 5"/>
+  <g stroke="#56e3fc" stroke-opacity=".4" stroke-width="1.4"><path d="M150 64L118 38M150 64L186 46M150 64L170 100M150 64L124 88"/></g>
+  <g fill="#56e3fc" fill-opacity=".55"><circle cx="118" cy="38" r="5"/><circle cx="186" cy="46" r="5"/><circle cx="170" cy="100" r="5"/><circle cx="124" cy="88" r="5"/></g>
+  <g fill="#a8eefc" fill-opacity=".2"><circle cx="40" cy="30" r="4"/><circle cx="70" cy="100" r="4"/><circle cx="222" cy="112" r="4"/><circle cx="218" cy="18" r="4"/><circle cx="84" cy="56" r="4"/><circle cx="34" cy="78" r="4"/></g>
   <circle cx="150" cy="64" r="11" fill="#ffb05c" fill-opacity=".6"/>
   <g stroke="#0a2d40" stroke-opacity=".6" stroke-width="1.3"><path d="M139 64h22M150 53v22"/><path d="M142.5 56.5c4 4 4 11 0 15M157.5 56.5c-4 4-4 11 0 15"/></g>
 </svg>`);
 
 /* AI Safety: ruled report lines, and a magnifier over a page with one highlighted line. */
-const reportLines = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" fill="none" stroke="#e6edf5" stroke-opacity=".035" stroke-width="3" stroke-linecap="round">
+const reportLines = svg(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" fill="none" stroke="#f5eee2" stroke-opacity=".035" stroke-width="3" stroke-linecap="round">
   <path d="M24 30H210M24 48H250M24 66H180M24 84H236M24 102H140M24 140H222M24 158H198M24 176H120"/>
 </svg>`);
 const magnifier = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 130" fill="none">
-  <rect x="70" y="8" width="96" height="118" rx="5" fill="#dfe6ee" fill-opacity=".06" stroke="#dfe6ee" stroke-opacity=".24"/>
-  <g stroke="#dfe6ee" stroke-opacity=".26" stroke-width="3.2" stroke-linecap="round"><path d="M84 28h62M84 40h50M84 52h56M84 76h60M84 88h44M84 100h56M84 112h34"/></g>
+  <rect x="70" y="8" width="96" height="118" rx="5" fill="#f7f1e7" fill-opacity=".06" stroke="#f7f1e7" stroke-opacity=".24"/>
+  <g stroke="#f7f1e7" stroke-opacity=".26" stroke-width="3.2" stroke-linecap="round"><path d="M84 28h62M84 40h50M84 52h56M84 76h60M84 88h44M84 100h56M84 112h34"/></g>
   <rect x="80" y="58" width="72" height="12" rx="2" fill="#f7a8a0" fill-opacity=".38"/>
-  <circle cx="158" cy="66" r="30" fill="#0a2d40" fill-opacity=".35" stroke="#dfe6ee" stroke-opacity=".55" stroke-width="5"/>
-  <path d="M180 88l26 26" stroke="#dfe6ee" stroke-opacity=".55" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="158" cy="66" r="30" fill="#0a2d40" fill-opacity=".35" stroke="#f7f1e7" stroke-opacity=".55" stroke-width="5"/>
+  <path d="M180 88l26 26" stroke="#f7f1e7" stroke-opacity=".55" stroke-width="9" stroke-linecap="round"/>
 </svg>`);
 
 const glyphs = {
@@ -138,54 +139,54 @@ const glyphs = {
 
 export const themes: Record<string, ProjectTheme> = {
   kaggle: {
-    accent: '#f2c94c', fill: '#f2c94c', onFill: '#062130', secondary: '#b9c6cf', tint: '#e0ad2e',
-    /* Medal order: gold, bronze, silver (validator: CVD ΔE 14.1, normal 15.2). */
-    series: ['#f2c94c', '#d6935a', '#b9c6cf'],
+    accent: '#0cb9f3', fill: '#0cb9f3', onFill: '#062130', secondary: '#b9c6cf', tint: '#1d8fc9',
+    /* Winner in Kaggle blue, then bronze and silver (validator: CVD ΔE 14.8, normal 16.4). */
+    series: ['#0cb9f3', '#d6935a', '#b9c6cf'],
     texture: leaderboardRows, textureSize: '400px 96px',
     motif: podium, motifSize: 'auto 66%', motifPosition: 'right 1.5rem bottom 0', motifOpacity: .62,
     glyph: glyphs.medal,
   },
   ds310project2: {
-    accent: '#4fd69c', fill: '#4fd69c', onFill: '#062130', secondary: '#ff7a7a', tint: '#2fae74',
-    /* Up, down, unchanged. Up/down are always paired with ▲/▼, the sign and the side of zero. */
-    series: ['#4fd69c', '#ff7a7a', '#8fa4ad'],
+    accent: '#18b080', fill: '#18b080', onFill: '#062130', secondary: '#ff7aa8', tint: '#12a07a',
+    /* Up (jade), down (rose red, CVD ΔE 8.3), unchanged. Up/down are always paired with ▲/▼, the sign and the side of zero. */
+    series: ['#18b080', '#ff7aa8', '#8fa4ad'],
     texture: candles, textureSize: '240px 180px',
     motif: ticker, motifSize: 'auto 60%', motifPosition: 'right .75rem bottom .5rem', motifOpacity: .6,
     glyph: glyphs.candle,
   },
   purchase: {
-    accent: '#b3a6ff', fill: '#a99bff', onFill: '#0b1630', secondary: '#f0d070', tint: '#7d6cf0',
+    accent: '#a8b2fb', fill: '#a8b2fb', onFill: '#0b1630', secondary: '#f0d070', tint: '#5f6fe8',
     /* Four segments (validator, all pairs: CVD ΔE 11.3, normal 17.7). */
-    series: ['#a99bff', '#f0d070', '#ff8f8f', '#6fd6e6'],
+    series: ['#a8b2fb', '#f0d070', '#ff8f8f', '#6fd6e6'],
     texture: receiptGrid, textureSize: '168px 168px',
     motif: cartPath, motifSize: 'auto 58%', motifPosition: 'right 1rem bottom .6rem', motifOpacity: .6,
     glyph: glyphs.cart,
   },
   spotify: {
-    accent: '#c2e85a', fill: '#c2e85a', onFill: '#062130', secondary: '#6fc3ff', tint: '#8fbf2a',
-    series: ['#c2e85a', '#6fc3ff', '#8fa4ad'],
+    accent: '#7bc443', fill: '#7bc443', onFill: '#062130', secondary: '#6fc3ff', tint: '#4f9e2a',
+    series: ['#7bc443', '#6fc3ff', '#8fa4ad'],
     texture: waveform, textureSize: '360px 120px',
     motif: playlistStack, motifSize: 'auto 52%', motifPosition: 'right 1rem bottom .2rem', motifOpacity: .55,
     glyph: glyphs.note,
   },
   letterboxd: {
-    accent: '#ff9a4a', fill: '#ff9a4a', onFill: '#062130', secondary: '#5cc3f0', tint: '#e8722a',
-    series: ['#ff9a4a', '#5cc3f0', '#8fa4ad'],
+    accent: '#66f6aa', fill: '#66f6aa', onFill: '#062130', secondary: '#5cc3f0', tint: '#1fb86a',
+    series: ['#66f6aa', '#5cc3f0', '#8fa4ad'],
     texture: filmPerf, textureSize: '144px 200px',
     motif: filmStars, motifSize: 'auto 58%', motifPosition: 'right 1rem bottom .6rem', motifOpacity: .6,
     glyph: glyphs.star,
   },
   rag: {
-    accent: '#6cb8ff', fill: '#6cb8ff', onFill: '#062130', secondary: '#ffb05c', tint: '#3d8fe0',
-    series: ['#6cb8ff', '#ffb05c', '#8fa4ad'],
+    accent: '#56e3fc', fill: '#56e3fc', onFill: '#062130', secondary: '#ffb05c', tint: '#1aa6c4',
+    series: ['#56e3fc', '#ffb05c', '#8fa4ad'],
     texture: embeddingDots, textureSize: '220px 220px',
     motif: retrievalPath, motifSize: 'auto 64%', motifPosition: 'right 1rem bottom .3rem', motifOpacity: .6,
     glyph: glyphs.database,
   },
   aisafety: {
-    accent: '#dfe6ee', fill: '#dfe6ee', onFill: '#062130', secondary: '#f7a8a0', tint: '#9fb4c8',
+    accent: '#f7f1e7', fill: '#f7f1e7', onFill: '#062130', secondary: '#f7a8a0', tint: '#c8b89a',
     /* Sequential: glass → paper (lightness ramp); highlight red for "not found". */
-    series: ['#dfe6ee', '#f7a8a0', '#8fa4ad'],
+    series: ['#f7f1e7', '#f7a8a0', '#8fa4ad'],
     texture: reportLines, textureSize: '320px 200px',
     motif: magnifier, motifSize: 'auto 62%', motifPosition: 'right 1.25rem bottom .4rem', motifOpacity: .55,
     glyph: glyphs.page,
@@ -549,10 +550,12 @@ function purchaseValidation() {
 /* report/online_purchase_report.pdf, Tables 15 and 17 (cluster sizes; post-hoc purchase rates), Table 2 (15.47%). */
 function purchaseSegments() {
   const segs = [
-    { name: 'Quick-exit sessions', n: 974, rate: 0.006 },
-    { name: 'Special-day visitors', n: 941, rate: 0.061 },
-    { name: 'Intensive product browsers', n: 1499, rate: 0.286 },
-    { name: 'Typical sessions', n: 8916, rate: 0.159 },
+    /* `trait`: the card's own segment descriptions (project-content.ts, purchase `extra`), shown here because this
+     * figure replaces that list while themes are on. */
+    { name: 'Quick-exit sessions', n: 974, rate: 0.006, trait: 'High bounce and exit rates' },
+    { name: 'Special-day visitors', n: 941, rate: 0.061, trait: 'Unusually high SpecialDay values' },
+    { name: 'Intensive product browsers', n: 1499, rate: 0.286, trait: 'High page counts and browsing durations' },
+    { name: 'Typical sessions', n: 8916, rate: 0.159, trait: 'The largest group, close to the overall average' },
   ];
   const total = 12330, overall = 0.1547, max = 0.32;
   const body = el('div', 'thb-segs');
@@ -573,8 +576,10 @@ function purchaseSegments() {
     const bar = el('span', 'thb-rate-bar'); bar.style.width = `${s.rate / max * 100}%`;
     const ref = el('span', 'thb-rate-ref'); ref.style.left = `${overall / max * 100}%`;
     track.append(bar, ref);
-    tip(row, `${s.name}: ${pct(s.rate)} purchased`);
-    row.append(el('span', 'thb-rate-label', s.name), track, el('span', 'thb-rate-value', pct(s.rate)));
+    tip(row, `${s.name} (${s.trait.charAt(0).toLowerCase()}${s.trait.slice(1)}): ${pct(s.rate)} purchased`);
+    const label = el('span', 'thb-rate-label');
+    label.append(el('b', '', s.name), el('small', '', s.trait));
+    row.append(label, track, el('span', 'thb-rate-value', pct(s.rate)));
     rates.append(row);
   });
   const foot = el('div', 'thb-rate thb-rate-foot');
@@ -589,7 +594,7 @@ function purchaseSegments() {
     summary: 'Segment sizes: quick-exit 974, special-day 941, intensive product browsers 1,499, typical 8,916 sessions. Purchase rates found after clustering: 0.6%, 6.1%, 28.6% and 15.9%, against 15.5% overall.',
     note: 'The segments describe sessions, not customer types; purchase rates were attached only after the clusters were fixed.',
     source: 'online-purchase-prediction report/online_purchase_report.pdf, Tables 2, 15 and 17.',
-    table: { head: ['Segment', 'Sessions', 'Purchase rate'], rows: segs.map(s => [s.name, s.n, pct(s.rate)]) },
+    table: { head: ['Segment', 'Defined by', 'Sessions', 'Purchase rate'], rows: segs.map(s => [s.name, s.trait, s.n, pct(s.rate)]) },
   }, body);
 }
 

@@ -1,12 +1,14 @@
 /* Card themes, batch A (themes round 1, 2026-12-23): the six NBA and basketball analytics projects.
  *
  * Each card gets its own court or analytics metaphor and its own hue, so the six read as siblings without blurring:
- *   allstar     All-Star ballot under a star field          gold on navy
+ *   allstar     All-Star ballot under a star field          pale star gold on navy
  *   archetypes  hex-bin cells and a cluster constellation   violet
- *   moneyball   ledger paper and a salary-cap line          money green, amber second voice
+ *   moneyball   ledger paper and a salary-cap line          banknote sage, amber second voice
  *   nbawins     scoreboard dot matrix and a W–L tally       LED lime
  *   lineup      lineup-card grid and five numbered slots     dashboard azure (the repo's own brand blue as tint)
- *   shotmake    hardwood planks and a shot-chart arc         flame orange, cool blue second voice
+ *   shotmake    hardwood planks and a shot-chart arc         basketball orange, cool blue second voice
+ * Accents were re-picked in the merge QA (2026-12-23) as one plan across all 21 cards: every pair of accents is at least
+ * CIEDE2000 13.7 apart (theme-tools/palette21.py).
  *
  * Rules (same as project-themes.ts): accents are >= 4.5:1 as text on the glass (#0a2d40), every `onFill` >= 4.5:1 on
  * its `fill`; chart pairs pass the dataviz validator's CVD and normal-vision checks (dark mode, surface #0f3346), and
@@ -21,49 +23,49 @@ import type { FigureSlot } from '../project-figures';
 const svg = (markup: string) => `url("data:image/svg+xml,${encodeURIComponent(markup.replace(/\s+/g, ' ').trim())}")`;
 
 /* ---------------------------------------------------------------- textures (whole card, under ~4% ink) */
-const starField = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260" fill="#f6dc93">
+const starField = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260" fill="#fff3c4">
   <g fill-opacity=".09"><circle cx="22" cy="30" r="1"/><circle cx="118" cy="14" r=".8"/><circle cx="204" cy="62" r="1.1"/><circle cx="64" cy="112" r=".7"/>
   <circle cx="168" cy="138" r=".9"/><circle cx="238" cy="190" r=".8"/><circle cx="30" cy="206" r="1"/><circle cx="132" cy="236" r=".7"/><circle cx="96" cy="176" r=".6"/></g>
   <path fill-opacity=".07" d="M150 78l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6Z M48 152l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2Z M222 236l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2Z"/>
 </svg>`);
-const ledgerPaper = 'repeating-linear-gradient(180deg, #0000 0 27px, #9fe3b20a 27px 28px), repeating-linear-gradient(90deg, #0000 0 27px, #9fe3b205 27px 28px)';
-const hexBins = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 48.5" fill="none" stroke="#c9bfff" stroke-opacity=".055" stroke-width="1">
+const ledgerPaper = 'repeating-linear-gradient(180deg, #0000 0 27px, #cfe6cd0a 27px 28px), repeating-linear-gradient(90deg, #0000 0 27px, #cfe6cd05 27px 28px)';
+const hexBins = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 48.5" fill="none" stroke="#cdb8ff" stroke-opacity=".055" stroke-width="1">
   <path d="M14 0l14 8.1v16.2L14 32.4 0 24.3V8.1Z M42 16.2l14 8.1v16.2l-14 8.1-14-8.1V24.3Z M70 0l14 8.1v16.2l-14 8.1-14-8.1V8.1Z"/>
 </svg>`);
-const dotMatrix = 'radial-gradient(circle at 50% 50%, #d9f28a0d 0 1.1px, #0000 1.6px)';
-const lineupGrid = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120" fill="none" stroke="#a9d4ff" stroke-opacity=".05">
+const dotMatrix = 'radial-gradient(circle at 50% 50%, #dbe77a0d 0 1.1px, #0000 1.6px)';
+const lineupGrid = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120" fill="none" stroke="#a8c8fb" stroke-opacity=".05">
   <rect x="8.5" y="8.5" width="183" height="103" rx="3"/><path d="M8.5 30.5H191.5M8.5 50.5H191.5M8.5 70.5H191.5M8.5 90.5H191.5M44.5 30.5V111.5"/>
 </svg>`);
 const hardwood = [
-  'repeating-linear-gradient(90deg, #0000 0 46px, #f3b68a0b 46px 47px)',
-  'repeating-linear-gradient(180deg, #0000 0 210px, #f3b68a08 210px 211px, #0000 211px 420px)',
-  'repeating-linear-gradient(90deg, #ffb98a03 0 23px, #0000 23px 47px)',
+  'repeating-linear-gradient(90deg, #0000 0 46px, #f0c0880b 46px 47px)',
+  'repeating-linear-gradient(180deg, #0000 0 210px, #f0c08808 210px 211px, #0000 211px 420px)',
+  'repeating-linear-gradient(90deg, #f0c08803 0 23px, #0000 23px 47px)',
 ].join(', ');
 
 /* ---------------------------------------------------------------- header motifs (right side, masked from the title) */
 const ballot = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" fill="none">
-  <g fill="#f4c95d" fill-opacity=".6"><path d="M152 30l5.3 10.8 11.9 1.7-8.6 8.4 2 11.8L152 57.1l-10.6 5.6 2-11.8-8.6-8.4 11.9-1.7Z" transform="translate(0 4) scale(1)"/></g>
-  <g fill="#f6dc93" fill-opacity=".35"><path d="M226 96l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8Z M108 34l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6Z"/></g>
+  <g fill="#feefa6" fill-opacity=".6"><path d="M152 30l5.3 10.8 11.9 1.7-8.6 8.4 2 11.8L152 57.1l-10.6 5.6 2-11.8-8.6-8.4 11.9-1.7Z" transform="translate(0 4) scale(1)"/></g>
+  <g fill="#fff3c4" fill-opacity=".35"><path d="M226 96l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8Z M108 34l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6Z"/></g>
   <g stroke="#cdd8ff" stroke-opacity=".32" stroke-width="1.4">
     <rect x="96" y="58" width="112" height="84" rx="5"/><path d="M96 76H208"/>
     <rect x="106" y="86" width="9" height="9" rx="1.5"/><rect x="106" y="104" width="9" height="9" rx="1.5"/><rect x="106" y="122" width="9" height="9" rx="1.5"/>
     <path d="M122 90.5H186M122 108.5H176M122 126.5H192" stroke-opacity=".2"/>
   </g>
-  <path d="M107.5 108l3 3 5.5-6.5" stroke="#f4c95d" stroke-opacity=".75" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M107.5 108l3 3 5.5-6.5" stroke="#feefa6" stroke-opacity=".75" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`);
 const capLine = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" fill="none">
-  <g fill="#6fdc8c" fill-opacity=".1"><rect x="96" y="96" width="16" height="54"/><rect x="118" y="74" width="16" height="76"/><rect x="140" y="88" width="16" height="62"/><rect x="162" y="52" width="16" height="98"/><rect x="184" y="66" width="16" height="84"/><rect x="206" y="40" width="16" height="110"/></g>
+  <g fill="#9fd0a0" fill-opacity=".1"><rect x="96" y="96" width="16" height="54"/><rect x="118" y="74" width="16" height="76"/><rect x="140" y="88" width="16" height="62"/><rect x="162" y="52" width="16" height="98"/><rect x="184" y="66" width="16" height="84"/><rect x="206" y="40" width="16" height="110"/></g>
   <path d="M80 46H236" stroke="#f0b04a" stroke-opacity=".6" stroke-width="1.6" stroke-dasharray="6 5"/>
-  <path d="M92 124L126 104L148 112L170 80L192 88L222 58" stroke="#9fe3b2" stroke-opacity=".5" stroke-width="1.6"/>
-  <g fill="#9fe3b2" fill-opacity=".6"><circle cx="126" cy="104" r="2.4"/><circle cx="170" cy="80" r="2.4"/><circle cx="222" cy="58" r="2.4"/></g>
+  <path d="M92 124L126 104L148 112L170 80L192 88L222 58" stroke="#cfe6cd" stroke-opacity=".5" stroke-width="1.6"/>
+  <g fill="#cfe6cd" fill-opacity=".6"><circle cx="126" cy="104" r="2.4"/><circle cx="170" cy="80" r="2.4"/><circle cx="222" cy="58" r="2.4"/></g>
 </svg>`);
 const constellation = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" fill="none">
-  <g stroke="#c9bfff" stroke-opacity=".28" stroke-width="1">
+  <g stroke="#cdb8ff" stroke-opacity=".28" stroke-width="1">
     <path d="M116 40L146 28L176 46L160 76L124 70Z M176 46L214 34M160 76L196 98L228 86M124 70L132 112L170 124L196 98M214 34L228 86"/>
   </g>
-  <g fill="#b3a4ff" fill-opacity=".55"><circle cx="116" cy="40" r="4"/><circle cx="146" cy="28" r="3"/><circle cx="176" cy="46" r="5"/><circle cx="160" cy="76" r="3.5"/><circle cx="124" cy="70" r="3"/></g>
+  <g fill="#aa7fef" fill-opacity=".55"><circle cx="116" cy="40" r="4"/><circle cx="146" cy="28" r="3"/><circle cx="176" cy="46" r="5"/><circle cx="160" cy="76" r="3.5"/><circle cx="124" cy="70" r="3"/></g>
   <g fill="#e9c27a" fill-opacity=".5"><circle cx="214" cy="34" r="3"/><circle cx="196" cy="98" r="5.5"/><circle cx="228" cy="86" r="2.6"/><circle cx="132" cy="112" r="3.2"/><circle cx="170" cy="124" r="4"/></g>
-  <g fill="#c9bfff" fill-opacity=".2"><circle cx="196" cy="98" r="12"/><circle cx="176" cy="46" r="11"/></g>
+  <g fill="#cdb8ff" fill-opacity=".2"><circle cx="196" cy="98" r="12"/><circle cx="176" cy="46" r="11"/></g>
 </svg>`);
 /* 5×7 dot-matrix "82": the games in a regular season. */
 const scoreboard = (() => {
@@ -75,26 +77,26 @@ const scoreboard = (() => {
   ['8', '2'].forEach((ch, k) => glyphs[ch].forEach((row, y) => [...row].forEach((bit, x) => {
     dots += `<circle cx="${112 + k * 56 + x * 9}" cy="${44 + y * 9}" r="3" fill-opacity="${bit === '1' ? '.62' : '.08'}"/>`;
   })));
-  return svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150"><g fill="#c9e65a">${dots}</g>
-    <rect x="98.5" y="30.5" width="128" height="88" rx="6" fill="none" stroke="#c9e65a" stroke-opacity=".22"/>
+  return svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150"><g fill="#c4d428">${dots}</g>
+    <rect x="98.5" y="30.5" width="128" height="88" rx="6" fill="none" stroke="#c4d428" stroke-opacity=".22"/>
     <g stroke="#e8eef0" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"><path d="M112 134V146M120 134V146M128 134V146M136 134V146M108 144L140 136"/></g>
   </svg>`);
 })();
 const lineupCard = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" fill="none">
-  <rect x="104.5" y="14.5" width="112" height="124" rx="6" stroke="#a9d4ff" stroke-opacity=".3"/>
-  <path d="M104.5 34.5H216.5" stroke="#a9d4ff" stroke-opacity=".3"/>
-  <g stroke="#a9d4ff" stroke-opacity=".16"><path d="M140 56H204M140 76H198M140 96H206M140 116H194"/></g>
-  <g fill="#6cb6ff" fill-opacity=".55"><circle cx="124" cy="56" r="7"/><circle cx="124" cy="76" r="7"/><circle cx="124" cy="96" r="7"/><circle cx="124" cy="116" r="7"/></g>
+  <rect x="104.5" y="14.5" width="112" height="124" rx="6" stroke="#a8c8fb" stroke-opacity=".3"/>
+  <path d="M104.5 34.5H216.5" stroke="#a8c8fb" stroke-opacity=".3"/>
+  <g stroke="#a8c8fb" stroke-opacity=".16"><path d="M140 56H204M140 76H198M140 96H206M140 116H194"/></g>
+  <g fill="#4e95f5" fill-opacity=".55"><circle cx="124" cy="56" r="7"/><circle cx="124" cy="76" r="7"/><circle cx="124" cy="96" r="7"/><circle cx="124" cy="116" r="7"/></g>
   <circle cx="124" cy="136" r="7" fill="#ffb56b" fill-opacity=".5"/>
   <g fill="#0a2d40" fill-opacity=".85" font-family="Inter, Arial, sans-serif" font-size="8.5" font-weight="700" text-anchor="middle">
     <text x="124" y="59">1</text><text x="124" y="79">2</text><text x="124" y="99">3</text><text x="124" y="119">4</text><text x="124" y="139">5</text></g>
 </svg>`);
 const shotChart = svg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" fill="none">
-  <g stroke="#f6c9a6" stroke-opacity=".3" stroke-width="1.4">
+  <g stroke="#f3cfa0" stroke-opacity=".3" stroke-width="1.4">
     <path d="M96 150V138A72 72 0 0 1 240 138V150"/><path d="M146 150V112H190V150"/><path d="M152 112A16 16 0 0 1 184 112"/>
     <circle cx="168" cy="146" r="4"/>
   </g>
-  <g fill="#ff9a5c" fill-opacity=".62"><circle cx="128" cy="76" r="3.4"/><circle cx="222" cy="104" r="3.4"/><circle cx="168" cy="98" r="3.4"/><circle cx="104" cy="112" r="3.4"/></g>
+  <g fill="#e08f2e" fill-opacity=".62"><circle cx="128" cy="76" r="3.4"/><circle cx="222" cy="104" r="3.4"/><circle cx="168" cy="98" r="3.4"/><circle cx="104" cy="112" r="3.4"/></g>
   <g stroke="#7fb2e5" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round">
     <path d="M150 62l6 6M156 62l-6 6M200 82l6 6M206 82l-6 6M118 96l6 6M124 96l-6 6"/></g>
 </svg>`);
@@ -111,49 +113,49 @@ const glyphs = {
 
 export const themes: Record<string, ProjectTheme> = {
   allstar: {
-    accent: '#f4c95d', fill: '#f4c95d', onFill: '#062130', secondary: '#a9b8ff', tint: '#3d5bd6',
+    accent: '#feefa6', fill: '#feefa6', onFill: '#062130', secondary: '#a9b8ff', tint: '#3d5bd6',
     /* Selected (gold star) vs not selected (periwinkle ring): CVD ΔE 29 protan; shapes differ as well. */
-    series: ['#f4c95d', '#7f9cff', '#8fa4ad'],
+    series: ['#fbe596', '#7f9cff', '#8fa4ad'],
     texture: starField, textureSize: '260px 260px',
     motif: ballot, motifSize: 'auto 100%', motifPosition: 'right .25rem bottom', motifOpacity: .6,
     glyph: glyphs.star,
   },
   archetypes: {
-    accent: '#b3a4ff', fill: '#b3a4ff', onFill: '#062130', secondary: '#e9c27a', tint: '#6b5bd6',
+    accent: '#aa7fef', fill: '#aa7fef', onFill: '#062130', secondary: '#e9c27a', tint: '#7a4fd6',
     /* Diverging pair for centroids: above the league average (violet) / below it (sand). CVD ΔE 27. */
-    series: ['#a48cff', '#e8b05c', '#8fa4ad'],
+    series: ['#a77ff0', '#e8b05c', '#8fa4ad'],
     texture: hexBins, textureSize: '84px 48.5px',
     motif: constellation, motifSize: 'auto 100%', motifPosition: 'right .25rem bottom', motifOpacity: .6,
     glyph: glyphs.hexes,
   },
   moneyball: {
-    accent: '#6fdc8c', fill: '#6fdc8c', onFill: '#062130', secondary: '#f0b04a', tint: '#46a83c',
-    /* Model estimate (green circle) vs actual salary (amber square). CVD ΔE 7 (WARN band): always paired with shape and labels. */
-    series: ['#5fd394', '#f5b94a', '#8fa4ad'],
+    accent: '#bcdabb', fill: '#bcdabb', onFill: '#062130', secondary: '#f0b04a', tint: '#4f8a55',
+    /* Model estimate (green circle) vs actual salary (amber square). CVD ΔE 9.3: also paired with shape and labels. */
+    series: ['#3fb67a', '#f5b94a', '#8fa4ad'],
     texture: ledgerPaper,
     motif: capLine, motifSize: 'auto 100%', motifPosition: 'right .25rem bottom', motifOpacity: .6,
     glyph: glyphs.note,
   },
   nbawins: {
-    accent: '#c9e65a', fill: '#c9e65a', onFill: '#062130', secondary: '#e8eef0', tint: '#7d9a22',
+    accent: '#c4d428', fill: '#c4d428', onFill: '#062130', secondary: '#e8eef0', tint: '#7d9a22',
     /* Significant (LED lime) vs not significant (grey, a context colour, not a series). */
-    series: ['#c9e65a', '#c9a0ff', '#8fa4ad'],
+    series: ['#c4d428', '#c9a0ff', '#8fa4ad'],
     texture: dotMatrix, textureSize: '9px 9px',
     motif: scoreboard, motifSize: 'auto 100%', motifPosition: 'right .25rem bottom', motifOpacity: .6,
     glyph: glyphs.tally,
   },
   lineup: {
-    accent: '#6cb6ff', fill: '#6cb6ff', onFill: '#062130', secondary: '#ffb56b', tint: '#2563eb',
+    accent: '#4e95f5', fill: '#4e95f5', onFill: '#062130', secondary: '#ffb56b', tint: '#2563eb',
     /* Net rating (azure) vs possessions (warm sand). CVD ΔE 21.5. */
-    series: ['#6cb6ff', '#ffb56b', '#8fa4ad'],
+    series: ['#4e95f5', '#ffb56b', '#8fa4ad'],
     texture: lineupGrid, textureSize: '200px 120px',
     motif: lineupCard, motifSize: 'auto 100%', motifPosition: 'right .25rem bottom', motifOpacity: .6,
     glyph: glyphs.five,
   },
   shotmake: {
-    accent: '#ff9a5c', fill: '#ff9a5c', onFill: '#062130', secondary: '#7fb2e5', tint: '#c8642a',
+    accent: '#e08f2e', fill: '#e08f2e', onFill: '#062130', secondary: '#7fb2e5', tint: '#b8661a',
     /* Shot-chart convention: actual makes warm, expectation cool. CVD ΔE 18.7. */
-    series: ['#ff9a5c', '#7fb2e5', '#8fa4ad'],
+    series: ['#e08f2e', '#7fb2e5', '#8fa4ad'],
     texture: hardwood,
     motif: shotChart, motifSize: 'auto 86%', motifPosition: 'right .25rem bottom', motifOpacity: .6,
     glyph: glyphs.ball,

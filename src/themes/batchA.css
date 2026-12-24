@@ -76,7 +76,7 @@
 .tha-pos-n b { color: #d8eaee; font-size: .72rem; font-weight: 600; }
 .tha-heat { display: grid; grid-template-columns: minmax(0, 1fr) repeat(10, minmax(1.95rem, 2.5rem)); gap: 2px; font-size: .7rem; }
 .tha-heat-col { color: #a9c3c9; font-size: .64rem; font-weight: 650; text-align: center; padding-bottom: .25rem; align-self: end; }
-.tha-heat-row { display: flex; align-items: center; color: #d8eaee; font-size: .74rem; padding-right: .5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tha-heat-row { display: flex; align-items: center; color: #d8eaee; font-size: .74rem; line-height: 1.2; padding-right: .5rem; }
 .tha-heat-cell { padding: .34rem 0; border-radius: 2px; text-align: center; color: #eef8f9; }
 .tha-heat-cell.is-above { background: color-mix(in oklab, var(--th-s1) var(--heat), #12364a); }
 .tha-heat-cell.is-below { background: color-mix(in oklab, var(--th-s2) var(--heat), #12364a); }
@@ -93,7 +93,7 @@
 .tha-key--act { width: .62rem !important; height: .62rem !important; margin-inline: .09rem; }
 .tha-receipt {
   display: grid; gap: 0; max-width: 30rem; padding: .7rem .9rem .9rem; border-radius: .35rem;
-  background: repeating-linear-gradient(180deg, #0000 0 1.85rem, #9fe3b20f 1.85rem calc(1.85rem + 1px)), #ffffff06;
+  background: repeating-linear-gradient(180deg, #0000 0 1.85rem, #cfe6cd0f 1.85rem calc(1.85rem + 1px)), #ffffff06;
   border: 1px dashed color-mix(in srgb, var(--dive-accent) 30%, transparent);
 }
 .tha-receipt-row { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; min-height: 1.85rem; padding-top: .3rem; color: #b9cfd4; font-size: .8rem; }
@@ -141,7 +141,7 @@
 .tha-lineup-head b { color: #eef8f9; font-size: .86rem; }
 .tha-lineup-net { margin-left: auto; color: var(--dive-accent); font-size: 1rem; font-weight: 700; }
 .tha-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
-.tha-slot { padding: .28rem .35rem; border-radius: .25rem; background: color-mix(in srgb, var(--th-tint) 16%, #0b2c3e); color: #d8eaee; font-size: .7rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tha-slot { padding: .28rem .35rem; border-radius: .25rem; background: color-mix(in srgb, var(--th-tint) 16%, #0b2c3e); color: #d8eaee; font-size: .7rem; text-align: center; line-height: 1.25; overflow-wrap: break-word; hyphens: manual; }
 .tha-poss { display: flex; align-items: center; gap: .55rem; }
 .tha-poss i { height: .35rem; min-width: 3px; border-radius: 999px; background: var(--th-s2); max-width: 60%; flex-shrink: 0; }
 .tha-poss span { color: #b9cfd4; font-size: .7rem; white-space: nowrap; }
@@ -191,6 +191,7 @@
 /* ---- Phones ---- */
 @media (max-width: 560px) {
   .tha-row { grid-template-columns: 6.4rem minmax(0, 1fr) 2.9rem; gap: .5rem; }
+  .tha-row .tha-label { white-space: normal; line-height: 1.2; font-size: .74rem; }
   .tha-label { font-size: .74rem; }
   .tha-board { grid-template-columns: 1fr; gap: .4rem; }
   .tha-panel { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
