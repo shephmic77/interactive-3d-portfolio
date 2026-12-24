@@ -314,6 +314,36 @@ function kotcRules() {
   }, board);
 }
 
+/* HANDOFF.md: the automated Godot checks named for the scrimmage builds, each with the latest number recorded for it.
+ * "Spacing and continuous movement" (full_games.gd scores), "Continuous comic rig and flexible jersey" (river_test),
+ * "Pivot and pickup drawings" (pace_drill, pickup.gd), "Contact, braking and landing pass" (dunk clearance) and
+ * "Arcade half court · 2026-12-17" (scrimmage_test and half_rules coverage) and "2026-12-17 · Half-court rules and harder
+ * defense" (both passed, rendered). */
+function kotcChecks() {
+  const checks = [
+    { script: 'full_games.gd', what: 'Three scripted full games against the AI', result: '6–11 · 9–11 · 3–11', section: 'Spacing and continuous movement' },
+    { script: 'scrimmage_test · half_rules', what: 'Open shot, teammate contest, rim clears, late blocks, steal recovery, soft boundaries', result: 'Passed, rendered', section: 'Arcade half court · 2026-12-17; 2026-12-17 · Half-court rules and harder defense' },
+    { script: 'pace_drill.gd', what: '300-tick ball-movement drill', result: '68 poses · RMS 0.0660', section: 'Pivot and pickup drawings' },
+    { script: 'river_test.gd', what: 'Support targets, shoulder axis and collar height', result: '0 drift in 90 locked samples', section: 'Continuous comic rig and flexible jersey' },
+    { script: 'dunk_clearance', what: '15 approach and rate combinations at the rim', result: 'Min. clearance 0.0824', section: 'Contact, braking and landing pass' },
+    { script: 'pickup.gd', what: 'Six pickup paths, both sides of the body', result: 'Gather step ≤ 0.35 units', section: 'Pivot and pickup drawings' },
+  ];
+  const log = el('div', 'th-testlog');
+  for (const c of checks) {
+    const row = el('div', 'th-testlog-row');
+    row.append(el('code', 'th-testlog-script', c.script), el('span', 'th-testlog-what', c.what), el('b', 'th-testlog-result', c.result));
+    log.append(tip(row, `${c.script}: ${c.result} (HANDOFF.md, “${c.section}”)`));
+  }
+  return figure('testlog', {
+    title: 'What the automated checks measure',
+    sub: 'Headless Godot scripts with scripted or synthetic input; each row shows the latest number the development log records.',
+    summary: 'Six automated Godot checks: three scripted full games ended 6–11, 9–11 and 3–11; scrimmage_test and half_rules passed; the 300-tick pace drill used 68 poses with ball velocity change RMS 0.0660; river_test found zero anchor drift in 90 locked samples; the dunk test found minimum clearance 0.0824 over 15 combinations; pickup.gd caps the gather step at 0.35 units.',
+    note: 'These checks measure movement and rules, not how the game feels: physical controller feel and human difficulty are still untested.',
+    source: 'King-Of-The-Court development/HANDOFF.md (sections named in “Show the numbers”).',
+    table: { head: ['Check', 'What it covers', 'Latest recorded result', 'HANDOFF.md section'], rows: checks.map(c => [c.script, c.what, c.result, c.section]) },
+  }, log);
+}
+
 /* HANDOFF.md, "Spacing and continuous movement": ATTACK and DEFEND ticks with at least three other bodies within
  * 2.5 units of the ball handler, previous build f3e57b0 vs the spacing build, three scripted games each. */
 function kotcSpacing() {
@@ -606,10 +636,11 @@ export const figures: Record<string, Partial<Record<FigureSlot, () => HTMLElemen
   /* For the Realm keeps Gawain's sprite gallery as its Overview lead (no `evidence` override). */
   game: { scope: realmHouses, method: realmRoster, resultsAfter: realmLedger },
   /* King of the Court keeps its in-game screenshots as the lead and Results images. */
-  kotc: { scope: kotcRules, resultsAfter: kotcSpacing },
+  kotc: { scope: kotcRules, method: kotcChecks, resultsAfter: kotcSpacing },
   /* The key map leads the Overview (it replaces the README key list there); Results gets the open checklist. */
   macropad: { evidence: padKeymap, method: padPaths, results: padChecklist },
   /* The title blocks replace the plain list of works in both places it appeared. */
   engineering: { evidence: engSheets, scope: engTimeline, results: engSheets },
-  skillissue: { scope: skillTimeline, method: skillDuo, resultsAfter: skillSpread },
+  /* The Duo diagram leads the Overview (the plain phone-to-screen steps repeated "How it works" there and on Results). */
+  skillissue: { evidence: skillDuo, scope: skillTimeline, results: skillSpread },
 };

@@ -143,7 +143,7 @@ export const themes: Record<string, ProjectTheme> = {
     /* Winner in Kaggle blue, then bronze and silver (validator: CVD ΔE 14.8, normal 16.4). */
     series: ['#0cb9f3', '#d6935a', '#b9c6cf'],
     texture: leaderboardRows, textureSize: '400px 96px',
-    motif: podium, motifSize: 'auto 66%', motifPosition: 'right 1.5rem bottom 0', motifOpacity: .62,
+    motif: podium, motifSize: 'auto 66%', motifPosition: 'right 1.5rem bottom 0', motifOpacity: .45,
     glyph: glyphs.medal,
   },
   ds310project2: {

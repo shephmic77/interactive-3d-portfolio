@@ -761,7 +761,8 @@ function shotImportance() {
 }
 
 export const figures: Record<string, Partial<Record<FigureSlot, () => HTMLElement>>> = {
-  allstar: { evidence: allstarBallot, method: allstarScore, results: allstarBallot, resultsAfter: allstarScorecard },
+  /* The ballot leads the Overview only; Results shows the scorecard instead of repeating it. */
+  allstar: { evidence: allstarBallot, method: allstarScore, results: allstarScorecard },
   archetypes: { evidence: archetypePositions, results: archetypeCentroids },
   moneyball: { evidence: moneyballLedger, results: moneyballFit },
   nbawins: { evidence: winsCorrelation, scope: winsSeasons, results: winsRegression },

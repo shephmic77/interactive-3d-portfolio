@@ -87,7 +87,8 @@ function section(title: string, entries: string[]) {
   if (!entries.length) return group;
   const list = element('ul');
   for (const entry of entries) list.append(element('li', entry));
-  group.append(element('h3', title), list);
+  if (title) group.append(element('h3', title));
+  group.append(list);
   return group;
 }
 
@@ -101,7 +102,8 @@ function pairs(title: string, entries: { label: string; value: string }[], class
     pair.append(element('dt', label), element('dd', value));
     list.append(pair);
   }
-  group.append(element('h3', title), list);
+  if (title) group.append(element('h3', title));
+  group.append(list);
   return group;
 }
 
@@ -138,6 +140,10 @@ function workflow(steps: string[]) {
 function chartView(chart: Chart, prominent = false) {
   const figure = element('figure');
   figure.className = 'dive-chart';
+  // Themed cards: a kind hook for the figure shell, and no generic inner heading ("Details", "Examples",
+  // "Collection") under the figure's own title. With `?theme=off` or `?ui=classic` the markup is as before.
+  const themed = themesEnabled();
+  if (themed) figure.classList.add(`dive-chart--${chart.kind}`);
   figure.append(element('figcaption', chart.title));
   switch (chart.kind) {
     case 'gallery': {
@@ -236,11 +242,11 @@ function chartView(chart: Chart, prominent = false) {
       break;
     }
     case 'cards':
-      figure.append(pairs('Details', chart.items.map(item => ({ label: item.title, value: item.text }))));
+      figure.append(pairs(themed ? '' : 'Details', chart.items.map(item => ({ label: item.title, value: item.text }))));
       break;
     case 'shelf':
     case 'chat':
-      figure.append(section(chart.kind === 'shelf' ? 'Collection' : 'Examples', chart.items));
+      figure.append(section(themed ? '' : chart.kind === 'shelf' ? 'Collection' : 'Examples', chart.items));
       break;
   }
   if ('note' in chart && chart.note) figure.append(element('p', chart.note));
@@ -281,6 +287,12 @@ export function openProject(project: Project, options: { fromHistory?: boolean; 
   quickRead.append(element('h3', 'Project summary'), element('p', brief.summary));
   const mediaEvidence = (details.graphics?.overview ?? []).find(chart => ['image', 'gallery'].includes(chart.kind));
   const evidence = mediaEvidence ?? details.chart;
+  const overviewExtras = () => (details.graphics?.overview ?? []).filter(chart => chart !== mediaEvidence).map(chart => chartView(chart));
+  const tools = () => {
+    const group = section('Tools', details.tools ?? project.tools);
+    if (themed) group.classList.add('dive-tools');
+    return group;
+  };
   const panels = [
     { key: 'overview', title: details.tabs?.overview || 'Overview', available: true, render: () => [
       quickRead,
@@ -292,8 +304,10 @@ export function openProject(project: Project, options: { fromHistory?: boolean; 
       section(labels?.question || 'Research question', details.question ? [details.question] : []),
       section(labels?.data || 'Data and scope', details.data),
       ...figure('scope'),
-      section('Tools', details.tools ?? project.tools),
-      ...(details.graphics?.overview ?? []).filter(chart => chart !== mediaEvidence).map(chart => chartView(chart)),
+      // Themed cards keep figures with the story: extra Overview charts come before the closing Tools list.
+      ...(themed ? overviewExtras() : []),
+      tools(),
+      ...(themed ? [] : overviewExtras()),
     ] },
     { key: 'method', title: details.tabs?.method || 'Method', available: !!(details.method?.length || details.details?.length), render: () => [
       ...figure('method'),

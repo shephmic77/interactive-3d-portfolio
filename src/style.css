@@ -1115,3 +1115,47 @@ html:not(.ui-v3) #resume-download svg { display: none; }
 @media (forced-colors: active) {
   .th-dot, .th-token, .th-pin, .th-level-bar, .th-cover-cell, .th-heat-cell { forced-color-adjust: none; }
 }
+
+/* ===================================================================================================================
+ * Card themes, refinement pass (2026-12-24). Themed cards only (`:not([data-theme="default"])`), so `?theme=off`,
+ * `?ui=classic` and the default theme render exactly as before.
+ *  - Older plain charts that still appear on themed cards take the figure shell's type scale, so they sit beside the
+ *    restyled figures without louder labels.
+ *  - Definition-list charts ("cards") use a two-column grid where there is room.
+ *  - Tools read as a row of chips instead of a long one-word list.
+ * =================================================================================================================== */
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] {
+  --th-fig-label: .84rem;
+}
+/* Plain bar charts: label and value at the figure scale, a slimmer track, tabular numbers. */
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] .dive-chart .dive-bars > div { margin-top: .6rem; gap: .25rem .6rem; }
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] .dive-chart .dive-bars span:first-child { color: #d8eaee; font-size: var(--th-fig-label); }
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] .dive-chart .dive-bars strong { color: #eef8f9; font-size: var(--th-fig-label); font-weight: 650; font-variant-numeric: tabular-nums; }
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] .dive-chart .dive-track span { height: .32rem; background: var(--dive-accent); }
+/* A plain chart's closing note matches the figure note. */
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] #dive-content .dive-chart:not(.th-fig) > p:last-child { margin: .8rem 0 0; color: #c9dde1; font-size: .84rem; line-height: 1.5; }
+/* Definition cards: compact pairs, two columns when the card is wide enough. */
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] .dive-chart--cards dl {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: .5rem; margin: .7rem 0 0;
+}
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] .dive-chart--cards dl > div {
+  padding: .55rem .7rem .6rem; border-radius: .45rem; background: #ffffff06; border: 1px solid #ffffff10;
+}
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] #dive-content .dive-chart--cards dt { font-size: .86rem; }
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] #dive-content .dive-chart--cards dd { margin: .15rem 0 0; font-size: .82rem; line-height: 1.45; }
+/* Lists inside plain charts (README examples, works) at the figure scale. */
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] #dive-content :is(.dive-chart--chat, .dive-chart--shelf, .dive-chart--keys) li { font-size: .86rem; }
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] #dive-content :is(.dive-chart--chat, .dive-chart--shelf) ul { margin-top: .6rem; }
+/* For the Realm's illustrative 8 × 8 board: a board, not a wall; readable piece labels on phones. */
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] .dive-chart--board .dive-board { max-width: 25rem; margin-inline: auto; }
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] .dive-chart--board .dive-board-cell { font-size: clamp(.45rem, 1.85vw, .62rem); line-height: 1.1; white-space: nowrap; overflow-wrap: normal; overflow: visible; letter-spacing: -.01em; }
+/* Tools as chips. */
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] #dive-content .dive-tools ul { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin-top: .55rem; list-style: none; }
+.theme-v1 #project-dive:not([data-theme="default"])[data-theme] #dive-content .dive-tools li {
+  margin: 0; padding: .22rem .65rem; border-radius: 999px; font-size: .84rem; line-height: 1.4; color: #d8eaee;
+  background: color-mix(in srgb, var(--th-tint) 9%, #ffffff08); border: 1px solid color-mix(in srgb, var(--dive-accent) 24%, #ffffff12);
+}
+/* Phones: lift the three smallest figure labels (under 9 px) to the 9.6 px floor the other figures already keep. */
+@media (max-width: 560px) {
+  .theme-v1 #project-dive:not([data-theme="default"])[data-theme] :is(.th-fig--centroids .tha-heat-col, .th-fig--kreel small, .th-fig--kticker .thb-tick-value) { font-size: .6rem; }
+}

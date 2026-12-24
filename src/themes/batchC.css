@@ -87,7 +87,7 @@
     #0b1a22;
   box-shadow: 0 .5rem 1.4rem #00101a80, 0 0 0 1px #f3e2c41f;
 }
-.theme-v1 #project-dive[data-theme="kotc"] .dive-chart figcaption { text-transform: uppercase; letter-spacing: .06em; font-size: .82rem; }
+/* (Figure titles use the shared figure style; the arcade feel stays in the scoreboard and the court art.) */
 
 .th-score { border-radius: .45rem; background: #0a1c26; border: 1px solid #f3e2c41f; overflow: hidden; }
 .th-score-top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -234,4 +234,19 @@
 }
 @media (forced-colors: active) {
   .th-ledger-cell, .th-cap, .th-mark, .th-crowd-fill, .th-banner-flag, .th-coin { forced-color-adjust: none; }
+}
+
+/* King of the Court, Method: the automated-check log (refinement pass, 2026-12-24). */
+.th-testlog { display: grid; border-radius: .45rem; background: #0a1c26; border: 1px solid #f3e2c41f; overflow: hidden; }
+.th-testlog-row { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr) auto; align-items: baseline; gap: .3rem .9rem; padding: .55rem .8rem; border-top: 1px solid #f3e2c414; }
+.th-testlog-row:first-child { border-top: 0; }
+.th-testlog-row:hover { background: #f3e2c408; }
+.th-testlog-script { color: var(--dive-accent); font: 600 .76rem/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.th-testlog-what { color: #d8eaee; font-size: .8rem; line-height: 1.4; }
+.th-testlog-result { color: #f3e2c4; font-size: .8rem; font-weight: 650; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .th-testlog-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .2rem .8rem; }
+  .th-testlog-script { overflow-wrap: normal; }
+  .th-testlog-result { text-align: left; }
+  .th-testlog-what { flex-basis: 100%; order: 3; }
 }
