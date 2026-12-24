@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { abs, attribute, clamp, cos, diffuseColor, float, fwidth, materialEmissive, max, positionLocal, positionWorld, pow, sin, smoothstep, uniform, vec3 } from 'three/tsl';
+import { vegetationBend } from './reef-night';
 
 /**
  * Scene dressing (round 3): a grounded, dense diorama around the reef.
@@ -835,7 +836,9 @@ export function dressSurroundings(scene: THREE.Scene, opts: { solids: THREE.Mesh
     const s = attribute('reefSway', 'vec3');
     const phase = opts.reefTime.mul(.62).sub(s.y.mul(.11)).sub(s.z.mul(.07));
     const d = vec3(sin(phase).add(sin(phase.mul(2.13).add(s.z.mul(.35))).mul(.28)), 0, cos(phase.mul(.77).add(s.y.mul(.23))).mul(.55));
-    vegMat.positionNode = positionLocal.add(d.mul(s.x));
+    // Animals passing near part the meadows and kelp a little (reef-night.ts). The mesh sits at the world
+    // origin with an identity matrix, so its local positions are world positions.
+    vegMat.positionNode = positionLocal.add(d.mul(s.x)).add(vegetationBend(positionLocal, s.x.mul(3)));
   }
   vegMat.emissiveNode = (opts.causticGlow ? opts.causticGlow(.024) : vec3(0)).add(vec3(.02, .035, .015).mul(clamp(positionWorld.y.sub(-1), 0, 20).mul(.05)));
   void abs; void max; void uniform;

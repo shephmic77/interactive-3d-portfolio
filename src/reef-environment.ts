@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Node, NodeBuilder } from 'three/webgpu';
 import { abs, attribute, cos, cross, dFdx, dFdy, diffuseColor, float, materialEmissive, max, mix, normalize, normalWorld, positionGeometry, positionWorld, pow, sin, smoothstep, uniform, vec3, vertexColor } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { nightCaustic } from './reef-night';
 import { atmoClassic, atmosphereDisabled, createReefAtmosphere, createWaterColumn, type WaterColumn } from './reef-atmosphere';
 
 /** Reef palette shared by the environment pass. All effects retain the existing faceted geometry. */
@@ -98,7 +99,7 @@ export function createReefMaterials() {
     // Round 3 lights the open sand a little more strongly (the floor now reads as floor, not water).
     const causticAmount = kind === 'sand' && !atmosphereDisabled && !atmoClassic ? .085 : values.caustics;
     material.emissiveNode = materialEmissive.add(diffuseColor.rgb.mul(light).mul(upward).mul(depth)
-      .mul(causticAmount).mul(causticStrength));
+      .mul(causticAmount).mul(causticStrength).mul(nightCaustic));
     const absorption = float(1).sub(smoothstep(-5, 9, positionWorld.y)).mul(.055);
     material.absorptionNode = mix(vec3(1), vec3(.78, .95, 1.02), absorption);
     materials[kind] = material;

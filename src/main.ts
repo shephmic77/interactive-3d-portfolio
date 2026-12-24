@@ -5,6 +5,7 @@ import { animalIcon, species, speciesColors } from './reef-species';
 import { ReefAudio } from './reef-audio';
 import { creatureDistance } from './reef-picking';
 import { createReefPost, type ReefPost, type ReefQuality } from './reef-post';
+import { createNightDive, nightFromUrl } from './reef-night';
 import resumeUrl from '../output/pdf/Michael_Shepherd_Resume.pdf?url';
 import './style.css';
 
@@ -20,6 +21,7 @@ const settings = document.querySelector<HTMLDialogElement>('#settings')!;
 const motionControl = document.querySelector<HTMLInputElement>('#calm')!;
 const qualityControl = document.querySelector<HTMLSelectElement>('#quality')!;
 const soundControl = document.querySelector<HTMLInputElement>('#sound')!;
+const nightControl = document.querySelector<HTMLInputElement>('#night')!;
 const volumeControl = document.querySelector<HTMLInputElement>('#volume')!;
 const loader = document.querySelector<HTMLElement>('#reef-loading')!;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -34,6 +36,8 @@ function saveSetting(key: string, value: string) {
 }
 motionControl.checked = readSetting('calm', 'false') === 'true';
 soundControl.checked = readSetting('sound', 'false') === 'true';
+// Night dive: `?night=1` / `?night=0` override the saved choice for this visit (without saving it).
+nightControl.checked = nightFromUrl() ?? readSetting('night', 'false') === 'true';
 volumeControl.value = readSetting('volume', '25');
 qualityControl.value = ['auto', 'high', 'low'].includes(readSetting('quality', 'auto')) ? readSetting('quality', 'auto') : 'auto';
 const calm = () => motionControl.checked || reducedMotion.matches;
@@ -41,6 +45,7 @@ const syncCalmClass = () => document.documentElement.classList.toggle('reef-calm
 syncCalmClass();
 let highlightProject = (_id: string, _frame = false) => {};
 let refreshQuality = () => {};
+let setNightDive = (_on: boolean) => {};
 let requestRender = () => {};
 // Camera glide toward a project's animal before its card opens (replaced once the scene exists).
 let glideToProject = (_id: string) => Promise.resolve();
@@ -114,6 +119,7 @@ projectList.addEventListener('keydown', event => {
 });
 motionControl.addEventListener('change', () => { saveSetting('calm', String(motionControl.checked)); syncCalmClass(); requestRender(); });
 qualityControl.addEventListener('change', () => { saveSetting('quality', qualityControl.value); refreshQuality(); });
+nightControl.addEventListener('change', () => { saveSetting('night', String(nightControl.checked)); setNightDive(nightControl.checked); });
 const syncVolumeState = () => { volumeControl.disabled = !soundControl.checked; };
 syncVolumeState();
 soundControl.addEventListener('change', () => {
@@ -217,6 +223,10 @@ async function start() {
   const { applyReefRock, reefRockRequested } = await import('./reef-rock');
   if (reefRockRequested()) await applyReefRock(world.scene, world.occluders, world);
   const sceneBuildMs = performance.now() - sceneStart;
+  // ---- night dive (reef-night.ts): wraps world.animate / setQuality, so it is created before quality applies.
+  const nightDive = createNightDive(world, { calm });
+  nightDive.set(nightControl.checked, true);
+  setNightDive = on => { nightDive.set(on); requestRender(); };
   try {
     post = createReefPost(renderer, world.scene, camera); resizePost();
   } catch (error) {
@@ -783,7 +793,7 @@ async function start() {
   diagnostics.hidden = !debug;
   (window as unknown as { __reef: unknown }).__reef = { renderer, camera, world, metrics, focus: highlightProject, controls, THREE,
     /** Testing hook: jump the swim clock (used by the screenshot tools; deterministic in t). */
-    swim: (t: number) => { swimTime = t; needsRender = true; } };
+    swim: (t: number) => { swimTime = t; needsRender = true; }, night: nightDive };
   let swimTime = 0;
   let previous = performance.now();
   let previousRender = previous;
@@ -810,8 +820,10 @@ async function start() {
     const delta = Math.max(0, Math.min((now - previous) / 1000, .05)); previous = now;
     if (document.hidden) return;
     const modal = modalOpen(); controls.enabled = !modal && !glide;
-    if (modal && !glide && now - previousRender < 100) return;
-    if (calm() && !needsRender && !tween && !glide && now > feedbackUntil) return;
+    // The night-dive fade runs on real time, at full frame rate even behind the open settings panel.
+    const nightFading = nightDive.tick(now);
+    if (modal && !glide && !nightFading && now - previousRender < 100) return;
+    if (calm() && !needsRender && !tween && !glide && !nightFading && now > feedbackUntil) return;
     const frameStart = performance.now();
     frameSamples.push(now - previousRender); if (frameSamples.length > 240) frameSamples.shift();
     if (!modal && !calm()) swimTime += delta;

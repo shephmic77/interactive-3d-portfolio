@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, cos, diffuseColor, float, instancedBufferAttribute, materialEmissive, max, mix, normalWorld, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, uniform, vec3, vertexColor } from 'three/tsl';
+import { abs, attribute, clamp, cos, diffuseColor, float, instancedBufferAttribute, materialEmissive, max, mix, modelWorldMatrix, normalWorld, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, uniform, vec3, vec4, vertexColor } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -7,6 +7,7 @@ import type { MeshBVH } from 'three-mesh-bvh';
 import { accelerateTerrain } from './reef-raycast';
 import { clusterCoralColour, clusterIslandCoral, detailSand, dressSurroundings, recolourIslandRock, recolourSeabed, pass2Requested, sceneDressingRequested, varyIslandGreens, weatherWreck } from './reef-dressing';
 import { atmoClassic, atmosphereDisabled } from './reef-atmosphere';
+import { nightCaustic, nightSelfGlow, nightTipGlow, vegetationBend } from './reef-night';
 
 /**
  * Swaps only the central rock island (and the sand under it) for the Blender-made reef
@@ -53,7 +54,7 @@ function causticGlow(amount: number) {
   const upward = max(0, normalWorld.y);
   // The island's tops stand 20-35 units up: under the round-3b match they keep most of their caustics.
   const depth = CAUSTIC_MATCH ? float(1).sub(smoothstep(0, 70, positionWorld.y).mul(.55)) : float(1).sub(smoothstep(0, 42, positionWorld.y));
-  return diffuseColor.rgb.mul(light).mul(upward).mul(depth).mul(amount).mul(causticStrength);
+  return diffuseColor.rgb.mul(light).mul(upward).mul(depth).mul(amount).mul(causticStrength).mul(nightCaustic);
 }
 
 /**
@@ -94,7 +95,7 @@ function vertexColourMaterial(source: THREE.Material, glow: number, caustic = 0)
   });
   // Gentle self-glow: emissive += vertex colour × strength (was an onBeforeCompile hook).
   let emissive: TslNode = materialEmissive;
-  if (glow > 0) emissive = emissive.add(vertexColor().rgb.mul(uniform(glow)));
+  if (glow > 0) emissive = emissive.add(vertexColor().rgb.mul(uniform(glow)).mul(nightSelfGlow));
   if (POLISH && caustic > 0) emissive = emissive.add(causticGlow(caustic));
   if (emissive !== materialEmissive) material.emissiveNode = emissive;
   return material;
@@ -877,7 +878,7 @@ function addMeshSway(mesh: THREE.Mesh, amplitude: number, maxTip: number, walls:
   if (!pos || geometry.getAttribute('reefSway')) return;
   mesh.updateMatrixWorld(true);
   const { pieces } = meshPieces(geometry);
-  const data = new Float32Array(pos.count * 3), v = new THREE.Vector3();
+  const data = new Float32Array(pos.count * 3), tipData = new Float32Array(pos.count), v = new THREE.Vector3();
   // Rock walls the sway must not push a blade into: the sway offset reaches 1.4 x tip x w² sideways,
   // so a blade beside a wall gets a smaller tip, never more than its upper half's clearance allows.
   const wallInfo = walls.filter(w => w.geometry.boundsTree).map(w => ({ w, box: new THREE.Box3().setFromObject(w), inverse: w.matrixWorld.clone().invert() }));
@@ -913,19 +914,31 @@ function addMeshSway(mesh: THREE.Mesh, amplitude: number, maxTip: number, walls:
     }
     for (const i of piece.verts) {
       const w = (v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld).y - lo) / h;
-      data[i * 3] = tip * w * w; data[i * 3 + 1] = bx; data[i * 3 + 2] = bz;
+      data[i * 3] = tip * w * w; data[i * 3 + 1] = bx; data[i * 3 + 2] = bz; tipData[i] = w;
     }
   }
   geometry.setAttribute('reefSway', new THREE.BufferAttribute(data, 3));
+  const isGrass = /^seagrass/.test(mesh.name), isCoral = /^coral/.test(mesh.name);
+  // Height up the piece (0 base .. 1 tip): night-dive coral tips glow from it.
+  if (isCoral) geometry.setAttribute('reefTip', new THREE.BufferAttribute(tipData, 1));
   // World X/Z expressed in the mesh's own space (the reef is scaled; some pieces are rotated).
   const toLocal = new THREE.Matrix3().setFromMatrix4(mesh.matrixWorld).invert();
   const ex = new THREE.Vector3(1, 0, 0).applyMatrix3(toLocal), ez = new THREE.Vector3(0, 0, 1).applyMatrix3(toLocal);
   const sway = attribute('reefSway', 'vec3');
   const d = currentSway(sway.y, sway.z).mul(sway.x);
-  const offset = vec3(ex.x, ex.y, ex.z).mul(d.x).add(vec3(ez.x, ez.y, ez.z).mul(d.z));
+  let offset = vec3(ex.x, ex.y, ex.z).mul(d.x).add(vec3(ez.x, ez.y, ez.z).mul(d.z));
+  if (isGrass) {
+    // Animals passing near part the island seagrass a little (reef-night.ts); bases stay put.
+    const ey = new THREE.Vector3(0, 1, 0).applyMatrix3(toLocal);
+    const push = vegetationBend(modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz, sway.x.mul(3));
+    offset = offset.add(vec3(ex.x, ex.y, ex.z).mul(push.x)).add(vec3(ey.x, ey.y, ey.z).mul(push.y)).add(vec3(ez.x, ez.y, ez.z).mul(push.z));
+  }
   (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(m => {
     const nm = m as THREE.MeshStandardNodeMaterial;
-    nm.positionNode = positionLocal.add(offset); nm.needsUpdate = true;
+    nm.positionNode = positionLocal.add(offset);
+    if (isCoral) nm.emissiveNode = ((nm.emissiveNode ?? materialEmissive) as TslNode)
+      .add(nightTipGlow(vertexColor().rgb as unknown as TslNode, attribute('reefTip', 'float'), sway.y.mul(.37).add(sway.z.mul(1.31)), .6, .9));
+    nm.needsUpdate = true;
   });
 }
 
@@ -1060,7 +1073,11 @@ function placeKitCoral(reef: THREE.Object3D, kit: CoralKit, scene: THREE.Scene) 
       const c = instancedBufferAttribute(new THREE.InstancedBufferAttribute(colours, 3), 'vec3');
       const w = clamp(positionGeometry.y.div(H), 0, 1);
       material.colorNode = mix(c.mul(.72), mix(c, vec3(1, 1, 1), .22), smoothstep(0, 1, w));
-      material.emissiveNode = materialEmissive.add(diffuseColor.rgb.mul(uniform(.3))).add(causticGlow(.035));
+      material.emissiveNode = materialEmissive.add(diffuseColor.rgb.mul(uniform(.3)).mul(nightSelfGlow)).add(causticGlow(.035));
+      // Night dive: fluorescent tips on some of the soft corals and anemones (emissive only, no new meshes).
+      const share = NIGHT_TIP_SHARE[type];
+      if (share) material.emissiveNode = (material.emissiveNode as TslNode)
+        .add(nightTipGlow(c as unknown as TslNode, w, c.x.mul(31.7).add(c.y.mul(17.3)).add(c.z.mul(7.1)), share, type === 'anemone' ? 3.2 : 2.4));
       if (amp > 0) {
         const s = instancedBufferAttribute(new THREE.InstancedBufferAttribute(sway, 3), 'vec3');
         material.positionNode = positionLocal.add(currentSway(s.y, s.z).mul(s.x).mul(w.mul(w)));
@@ -1096,6 +1113,8 @@ type KitPlacement = { matrix: THREE.Matrix4; colour: THREE.Color; x: number; z: 
 type KitSpot = { x: number; z: number; r: number };
 /** Tip sway as a fraction of height: sea fans most, staghorn a little, solid sponges and shells not at all. */
 const KIT_SWAY: Record<string, number> = { seafan: .07, staghorn: .022, anemone: .09 };
+/** Share of each kit coral type whose tips glow on a night dive. */
+const NIGHT_TIP_SHARE: Record<string, number> = { anemone: .7, staghorn: .45, seafan: .35, tubesponge: .5 };
 const EXTRA_COUNT = { anemone: 16, scallop: 14 };
 
 /**
