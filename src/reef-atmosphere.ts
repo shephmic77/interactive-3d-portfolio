@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { abs, atan, attribute, cameraPosition, clamp, color, dot, exp, float, fog, instancedBufferAttribute, length, max, mix, mod,
+import { abs, atan, attribute, materialColor, vec4, cameraPosition, clamp, color, dot, exp, float, fog, instancedBufferAttribute, length, max, mix, mod,
   normalView, normalize, positionViewDirection, positionWorld, pow, sin, cos, smoothstep, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
 import type { ShaderNodeObject } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { night, nightClock } from './reef-night';
 
 /**
  * Underwater atmosphere: softer volumetric-looking light shafts, drifting marine snow and a few bubble streams.
@@ -122,6 +123,9 @@ export function createReefAtmosphere(scene: THREE.Scene, options: AtmosphereOpti
         material.opacityNode = info.x.mul(2.3).mul(across).mul(along).mul(intoSand).mul(streaks).mul(pulse)
           .mul(facing).mul(nearFade).mul(farFade);
       }
+      // Night dive: the sun's shafts fade to a faint cool trace of moonlight.
+      material.colorNode = mix(color(new THREE.Color('#b7e2d6')), color(new THREE.Color('#8fa8ff')), night);
+      material.opacityNode = (material.opacityNode as ReturnType<typeof float>).mul(float(1).sub(night.mul(.9)));
       shaftMesh = new THREE.Mesh(merged, material);
       shaftMesh.name = 'light-shafts-soft'; shaftMesh.frustumCulled = false; shaftMesh.renderOrder = 2;
       options.shafts.add(shaftMesh);
@@ -151,7 +155,7 @@ export function createReefAtmosphere(scene: THREE.Scene, options: AtmosphereOpti
   const sz = mod(sA.z.add(time.mul(.11)).add(cos(time.mul(.17).add(sB.x.mul(.7))).mul(sB.z)).add(half), SPAN).sub(half);
   const snowPosition = vec3(sx, sy, sz);
   snowMaterial.positionNode = snowPosition;
-  snowMaterial.sizeNode = sA.w;
+  snowMaterial.sizeNode = sA.w.mul(float(1).add(night.mul(.3)));
   // Rare large flakes read as out-of-focus specks, so they stay fainter than the fine snow.
   const bokehDim = (size: typeof sA.w) => float(1).sub(smoothstep(.5, 1.1, size).mul(.55));
   const snowDistance = length(snowPosition.sub(cameraPosition));
@@ -173,7 +177,13 @@ export function createReefAtmosphere(scene: THREE.Scene, options: AtmosphereOpti
     const depthDim = float(1).sub(smoothstep(55, 150, snowDistance).mul(.55));
     snowLight = clamp(float(.62).add(lit.min(1.4).mul(2.4)), 0, 3).mul(depthDim);
   }
-  snowMaterial.opacityNode = clamp(varying(snowFade.mul(snowLight)).mul(.55), 0, 1);
+  // Night dive: the snow becomes bioluminescent plankton: cyan-blue, gently twinkling (one sine per flake,
+  // in the vertex stage), lit by itself instead of by the (faded) sun shafts.
+  const twinkle = varying(sin(nightClock.mul(sB.y.mul(9).add(.6)).add(sB.x.mul(5))).mul(.5).add(.5));
+  const plankton = mix(vec3(.6, 1.9, 2.6), vec3(1.4, 3.2, 3.6), twinkle.mul(twinkle));
+  snowMaterial.colorNode = materialColor.mul(vec4(mix(vec3(1, 1, 1), plankton, night), 1));
+  const nightLight = mix(snowLight, twinkle.mul(1.2).add(.6), night);
+  snowMaterial.opacityNode = clamp(varying(snowFade.mul(nightLight)).mul(.55), 0, 1);
   const snow = new THREE.Sprite(snowMaterial);
   snow.count = SNOW; snow.frustumCulled = false; snow.name = 'marine-snow'; snow.renderOrder = 3;
   root.add(snow);
@@ -272,12 +282,14 @@ export function createWaterColumn(target: THREE.Scene) {
   const time = uniform(0);
   const shimmer = uniform(1);
   const fogNear = uniform(112), fogFar = uniform(220);
-  const deep = color(new THREE.Color('#071f37'));
-  const mid = color(new THREE.Color('#175b75'));
-  const horizon = color(new THREE.Color('#23809c'));
-  const surface = color(new THREE.Color('#8fe0e4'));
-  const glowColour = color(new THREE.Color('#a8f0e8'));
-  const ridgeColour = color(new THREE.Color('#0d3d57'));
+  // Night dive blends each water colour toward a calm indigo-navy, with a pale moonlit surface.
+  const tone = (day: string, nightHex: string) => mix(color(new THREE.Color(day)), color(new THREE.Color(nightHex)), night);
+  const deep = tone('#071f37', '#020615');
+  const mid = tone('#175b75', '#07163a');
+  const horizon = tone('#23809c', '#0e2a5c');
+  const surface = tone('#8fe0e4', '#4c6cb4');
+  const glowColour = tone('#a8f0e8', '#6d86d8');
+  const ridgeColour = tone('#0d3d57', '#030a20');
   // Behind the reef as seen from the home camera, a little above the horizon.
   const glowAxis = new THREE.Vector3(-.78, .3, -.55).normalize();
   const glowDir = vec3(glowAxis.x, glowAxis.y, glowAxis.z);
@@ -312,7 +324,7 @@ export function createWaterColumn(target: THREE.Scene) {
   const net = sin(p1.x.add(sin(p1.y.mul(1.3).add(time.mul(.4))))).add(sin(p1.y.mul(1.1).add(sin(p1.x.mul(.9).sub(time.mul(.33))))));
   const caustic = pow(max(0, float(1).sub(abs(net).mul(.9))), 3);
   const snell = smoothstep(.72, .97, viewDir.y);
-  sky = sky.add(surface.mul(caustic.mul(.32).add(snell.mul(.35)).mul(up).mul(shimmer)));
+  sky = sky.add(surface.mul(caustic.mul(float(.32).sub(night.mul(.2))).add(snell.mul(float(.35).add(night.mul(.25)))).mul(up).mul(shimmer)));
   scene.backgroundNode = sky;
 
   // ---- Fog: same water colour, three layered terms.

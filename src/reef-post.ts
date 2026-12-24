@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { dot, float, fract, length, max, mix, pass, pow, screenUV, sin, smoothstep, uniform, vec2, vec3, vec4 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { night } from './reef-night';
 
 export type ReefQuality = 'low' | 'medium' | 'high';
 
@@ -114,6 +115,9 @@ export function createReefPost(renderer: THREE.WebGPURenderer, scene: THREE.Scen
   postProcessing.outputColorTransform = true;
 
   const active = () => !disabledByUrl && quality !== 'low';
+  // Night dive: the same bloom picks up the bioluminescence (lower threshold, a little stronger) and the
+  // warm sunlit highlight tint turns moon-cool. Uniform values only: no extra pass.
+  const dayHighlight = normalizedTint(look.highlightTint), nightHighlight = normalizedTint('#bcd0ff');
 
   return {
     get active() { return active(); },
@@ -127,6 +131,11 @@ export function createReefPost(renderer: THREE.WebGPURenderer, scene: THREE.Scen
     render(swimTime: number, _delta: number) {
       if (!active()) { renderer.render(scene, camera); return; }
       time.value = swimTime;
+      const n = night.value;
+      bloomPass.threshold.value = THREE.MathUtils.lerp(look.bloomThreshold, .55, n);
+      bloomPass.strength.value = THREE.MathUtils.lerp(look.bloomStrength, .5, n);
+      bloomPass.radius.value = THREE.MathUtils.lerp(look.bloomRadius, .6, n);
+      highlightTint.value.copy(dayHighlight).lerp(nightHighlight, n);
       // Count every pass in renderer.info so ?debug draw-call metrics stay comparable.
       const autoReset = renderer.info.autoReset;
       renderer.info.autoReset = false; renderer.info.reset();
