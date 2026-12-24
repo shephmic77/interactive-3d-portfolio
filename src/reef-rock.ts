@@ -108,10 +108,25 @@ export type ReefRockHooks = {
   setQuality?: (value: 'low' | 'medium' | 'high') => void;
 };
 
+// ---- perf (round 5 #41): the reef GLB and the coral kit start downloading as soon as the creature models
+// finish (main.ts calls prefetchReefRock before building the aquarium), so the network stays busy while the
+// aquarium is built on the CPU. Both files are fetched once; if a fetch fails the loader retries on its own.
+const prefetched = new Map<string, Promise<ArrayBuffer | null>>();
+function prefetchModel(url: string) {
+  let request = prefetched.get(url);
+  if (!request) prefetched.set(url, request = fetch(url).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null));
+  return request;
+}
+export function prefetchReefRock() { if (reefRockRequested()) { void prefetchModel(REEF_URL); void prefetchModel(CORAL_KIT_URL); } }
+async function loadModel(loader: GLTFLoader, url: string) {
+  const bytes = await prefetchModel(url);
+  return bytes ? loader.parseAsync(bytes, url.slice(0, url.lastIndexOf('/') + 1)) : loader.loadAsync(url);
+}
+
 export async function applyReefRock(scene: THREE.Scene, occluders: THREE.Object3D[], hooks?: ReefRockHooks) {
   const kitLoading = loadCoralKit();
   let gltf;
-  try { gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(REEF_URL); }
+  try { gltf = await loadModel(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), REEF_URL); }
   catch (error) { console.warn(`New reef rock unavailable (${REEF_URL}); keeping the original island.`, error); return null; }
 
   const root = gltf.scene; root.name = 'reef-rock';
@@ -948,7 +963,8 @@ type CoralKit = Map<string, THREE.BufferGeometry>;
 
 async function loadCoralKit(): Promise<CoralKit | null> {
   try {
-    const gltf = await new GLTFLoader().loadAsync(CORAL_KIT_URL);
+    // The kit is meshopt-compressed since round 5 (#41); the decoder is a no-op for uncompressed files.
+    const gltf = await loadModel(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), CORAL_KIT_URL);
     const kit: CoralKit = new Map();
     gltf.scene.traverse(o => {
       const m = o as THREE.Mesh;

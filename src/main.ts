@@ -157,6 +157,9 @@ async function start() {
   const modelsLoading = import('./reef-models').then(m => m.loadCreatureModels()).catch(error => {
     console.warn('Creature models unavailable; using procedural animals.', error); return undefined;
   });
+  // ---- perf (round 5 #41): fetch the scene code now, and the reef GLB as soon as the animals are in.
+  const aquariumModule = import('./aquarium'), reefRockModule = import('./reef-rock');
+  // ---- end perf
   // WebGPU where available; WebGPURenderer falls back to WebGL2 by itself. `?gl=1` forces the WebGL2 backend for debugging.
   const renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'high-performance', forceWebGL: query.get('gl') === '1', trackTimestamp: debug });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -213,14 +216,15 @@ async function start() {
   canvas.addEventListener('wheel', () => { tween = null; homeView = false; }, { passive: true });
   loader.querySelector('p')!.textContent = 'Shaping the reef…';
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-  const { buildAquarium } = await import('./aquarium');
+  const { buildAquarium } = await aquariumModule;
   const modelWaitStart = performance.now();
   const creatureModels = await modelsLoading;
   const modelWaitMs = performance.now() - modelWaitStart;
+  const reefRock = await reefRockModule; reefRock.prefetchReefRock(); // perf #41: download while the aquarium builds
   const sceneStart = performance.now();
   const world = buildAquarium(creatureModels);
   // New Blender-made rock island; `?rock=classic` keeps the original. Everything else is unchanged.
-  const { applyReefRock, reefRockRequested } = await import('./reef-rock');
+  const { applyReefRock, reefRockRequested } = reefRock;
   if (reefRockRequested()) await applyReefRock(world.scene, world.occluders, world);
   const sceneBuildMs = performance.now() - sceneStart;
   // ---- night dive (reef-night.ts): wraps world.animate / setQuality, so it is created before quality applies.
