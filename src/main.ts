@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { projects } from './project-content';
 import { animalIcon, species, speciesColors } from './reef-species';
-import { ReefAudio } from './reef-audio';
+import { createReefAudio } from './reef-audio';
 import { creatureDistance } from './reef-picking';
 import { createReefPost, type ReefPost, type ReefQuality } from './reef-post';
 import { createNightDive, nightFromUrl } from './reef-night';
@@ -27,7 +27,7 @@ const nightControl = document.querySelector<HTMLInputElement>('#night')!;
 const volumeControl = document.querySelector<HTMLInputElement>('#volume')!;
 const loader = document.querySelector<HTMLElement>('#reef-loading')!;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const audio = new ReefAudio();
+const audio = createReefAudio();
 const catalog = new Map(projects.map(project => [project.id, project]));
 const projectKey = (key: string) => key.startsWith('engineering-') ? 'engineering' : key;
 function readSetting(key: string, fallback: string) {
@@ -72,15 +72,15 @@ async function presentProject(id: string, fromHistory = false, section?: string,
   const { openProject } = await dive;
   if (request !== projectRequest) return;
   openProject(project, { fromHistory, section, trigger });
-  audio.cue();
+  audio.ui('open'); audio.setDuck(true);
 }
 document.querySelector('#project-count')!.textContent = String(projects.length);
-pickerButton.addEventListener('click', () => { picker.showModal(); audio.cue(); });
+pickerButton.addEventListener('click', () => { picker.showModal(); audio.ui('projects'); });
 document.querySelector('.skip-link')!.addEventListener('click', event => { event.preventDefault(); picker.showModal(); });
 /** About me: the panel opens at once while the camera settles on the submarine behind it (a hero shot). */
 function presentAbout() {
   if (!bio.open) bio.showModal();
-  audio.cue(); glideToAbout();
+  audio.ui('open'); audio.setDuck(true); glideToAbout();
 }
 document.querySelector('#about')!.addEventListener('click', presentAbout);
 document.querySelector('#settings-button')!.addEventListener('click', () => settings.showModal());
@@ -128,7 +128,7 @@ const syncVolumeState = () => { volumeControl.disabled = !soundControl.checked; 
 syncVolumeState();
 soundControl.addEventListener('change', () => {
   saveSetting('sound', String(soundControl.checked)); syncVolumeState();
-  void audio.setEnabled(soundControl.checked, +volumeControl.value / 100);
+  void audio.setEnabled(soundControl.checked, +volumeControl.value / 100).then(() => { if (soundControl.checked) audio.ui('toggle-on'); });
 });
 const volumeValue = document.querySelector<HTMLOutputElement>('#volume-value')!;
 volumeValue.textContent = volumeControl.value + '%';
@@ -141,6 +141,28 @@ function unlockAudio(event: Event) {
 document.addEventListener('pointerdown', unlockAudio);
 document.addEventListener('keydown', unlockAudio);
 document.addEventListener('visibilitychange', () => audio.setVisible(!document.hidden));
+// ---- sound hooks (round 5 audio, reef-audio.ts / reef-sound.ts) ----
+audio.setNight(nightControl.checked); audio.setCalm(motionControl.checked);
+for (const dialog of [diveDialog, bio]) dialog.addEventListener('close', () => setTimeout(() => {
+  if (diveDialog.open || bio.open) return;
+  audio.ui('close'); audio.setDuck(false);
+}, 0));
+// Tab switches (clicks and arrow keys); capture runs before the tab marks itself selected.
+diveDialog.addEventListener('click', event => {
+  const tab = (event.target as Element).closest?.('[role="tab"]');
+  if (tab && tab.getAttribute('aria-selected') !== 'true') audio.ui('tab');
+}, true);
+diveDialog.addEventListener('keydown', event => {
+  if ((event.target as Element).matches?.('[role="tab"]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) audio.ui('tab');
+}, true);
+projectList.addEventListener('pointerover', event => {
+  const item = (event.target as Element).closest?.('button');
+  if (item && !item.contains(event.relatedTarget as Node | null)) audio.ui('hover');
+});
+for (const control of [motionControl, nightControl, soundControl]) control.addEventListener('change', () => audio.ui(control.checked ? 'toggle-on' : 'toggle-off'));
+qualityControl.addEventListener('change', () => audio.ui('toggle-on'));
+motionControl.addEventListener('change', () => audio.setCalm(motionControl.checked));
+// ---- end sound hooks ----
 document.addEventListener('close', () => requestRender(), true);
 async function applyRoute() {
   const query = new URL(location.href).searchParams;
@@ -247,7 +269,7 @@ async function start() {
   // ---- night dive (reef-night.ts): wraps world.animate / setQuality, so it is created before quality applies.
   const nightDive = createNightDive(world, { calm });
   nightDive.set(nightControl.checked, true);
-  setNightDive = on => { nightDive.set(on); requestRender(); };
+  setNightDive = on => { nightDive.set(on); audio.setNight(on); requestRender(); };
   try {
     post = createReefPost(renderer, world.scene, camera); resizePost();
   } catch (error) {
@@ -675,6 +697,7 @@ async function start() {
     // The animal reacts once (a short beat of its hover move) as the camera sets off, then holds a calm pose.
     world.react(key);
     const { goal, distance, duration } = frameSubject(members, key);
+    if (!calm()) audio.ui('glide', { duration: duration / 1000 });
     // The card starts opening during the slow final fifth of the glide, so the camera settles as it arrives.
     return startGlide({ position: camera.position, target: controls.target }, goal, distance - 1, duration, { resolveAt: .8, avoidRock: true });
   };
@@ -689,6 +712,7 @@ async function start() {
     if (!back) return;
     // Home is re-read every frame, so a resize or rotation while the card was open still lands on the current home pose.
     const goal = (out: Pose) => { const pose = back.home ? homePose() : back; out.position.copy(pose.position); out.target.copy(pose.target); };
+    if (!calm()) audio.ui('glide', { duration: 1.1 });
     void startGlide({ position: camera.position, target: controls.target }, goal, BASE_MIN_DISTANCE, 1100)
       .then(() => { if (!glide) controls.minDistance = BASE_MIN_DISTANCE; homeView = back.home; });
   }
@@ -707,7 +731,7 @@ async function start() {
     if (t === 1) { const done = glide.done; glide = null; settleControls(); done(); }
   }
   function showHover(hit: Hit | null) {
-    if (hover !== hit) { needsRender = true; feedbackUntil = performance.now() + 400; }
+    if (hover !== hit) { needsRender = true; feedbackUntil = performance.now() + 400; if (hit && hit !== selected) audio.ui('hover'); }
     hover = hit; world.setHovered(hit ?? selected, !hit); canvas.style.cursor = hit ? 'pointer' : 'grab';
     label.hidden = !hit;
     if (hit) {
@@ -734,7 +758,14 @@ async function start() {
     label.style.left = `${left}px`; label.style.top = `${top}px`;
     label.style.setProperty('--caret-x', `${THREE.MathUtils.clamp(half + x - left, 14, half * 2 - 14)}px`);
   }
+  /** Stereo position of a point for sound: -1 (left of the camera) .. 1 (right), also correct behind the camera. */
+  const soundPoint = new THREE.Vector3();
+  const soundPan = (point: THREE.Vector3) => {
+    soundPoint.copy(point).applyMatrix4(camera.matrixWorldInverse);
+    return soundPoint.x / Math.max(1, Math.hypot(soundPoint.x, soundPoint.z));
+  };
   function selectHit(hit: Hit) {
+    hit.object.getWorldPosition(center); audio.animal(projectKey(String(hit.object.userData.key)), soundPan(center));
     selected = hit; showHover(null);
     if (hit.object.userData.key === 'submarine') presentAbout();
     else void presentProject(projectKey(String(hit.object.userData.key)), false, undefined, canvas);
@@ -791,7 +822,7 @@ async function start() {
   for (const type of ['pointercancel', 'lostpointercapture']) canvas.addEventListener(type, event => { activePointers.delete((event as PointerEvent).pointerId); press = null; });
   canvas.addEventListener('keydown', event => {
     if (event.key === 'Home') { event.preventDefault(); home(); }
-    if (event.key.toLowerCase() === 'p') { event.preventDefault(); picker.showModal(); }
+    if (event.key.toLowerCase() === 'p') { event.preventDefault(); picker.showModal(); audio.ui('projects'); }
     if (['j', 'k'].includes(event.key.toLowerCase())) {
       event.preventDefault(); keyboardIndex = (keyboardIndex + (event.key.toLowerCase() === 'j' ? 1 : -1) + projects.length) % projects.length;
       const project = projects[keyboardIndex]; highlightProject(project.id, true); showHover(selected);
@@ -818,8 +849,11 @@ async function start() {
   diagnostics.hidden = !debug;
   (window as unknown as { __reef: unknown }).__reef = { renderer, camera, world, metrics, focus: highlightProject, controls, THREE,
     /** Testing hook: jump the swim clock (used by the screenshot tools; deterministic in t). */
-    swim: (t: number) => { swimTime = t; needsRender = true; }, night: nightDive };
+    swim: (t: number) => { swimTime = t; needsRender = true; }, night: nightDive, audio };
   let swimTime = 0;
+  let lastListen = -1e9;
+  const reefCenter = new THREE.Vector3(0, 10, 0);
+  const wreckCenter = world.scene.getObjectByName('shipwreck')?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3(5, 3, 28);
   let previous = performance.now();
   let previousRender = previous;
   let sampleStart = previous;
@@ -870,6 +904,11 @@ async function start() {
     world.scene.updateMatrixWorld(true);
     if (!modal && pointerPosition && now - lastPick > 85) { pick(pointerPosition); lastPick = now; }
     anchorLabel();
+    // Sound follows the camera (four times a second, only while sound plays): pan the reef and wreck, muffle with distance.
+    if (now - lastListen > 250 && audio.listening()) {
+      lastListen = now;
+      audio.setListener({ distance: camera.position.distanceTo(reefCenter), reefPan: soundPan(reefCenter), wreckPan: soundPan(wreckCenter), wreckDistance: camera.position.distanceTo(wreckCenter) });
+    }
     const renderStart = performance.now();
     if (post) post.render(swimTime, delta); else renderer.render(world.scene, camera);
     // Resolve every rendered frame so the query pool never fills; the value covers all passes of the frame.
