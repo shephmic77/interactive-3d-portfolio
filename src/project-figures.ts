@@ -11,6 +11,7 @@
 import { figures as batchAFigures } from './themes/batchA';
 import { figures as batchBFigures } from './themes/batchB';
 import { figures as batchCFigures } from './themes/batchC';
+import { figures as goldgamerFigures } from './themes/goldgamer';
 export type FigureSlot = 'evidence' | 'scope' | 'method' | 'results' | 'resultsAfter';
 
 type Table = { head: string[]; rows: (string | number)[][] };
@@ -412,6 +413,7 @@ export const projectFigures: Record<string, Partial<Record<FigureSlot, () => HTM
   singapore: { evidence: singaporeAreas, results: singaporeHappiness, resultsAfter: singaporeOwnership },
   ...batchBFigures,
   ...batchCFigures,
+  ...goldgamerFigures,
 };
 
 /* Cards whose themed figures already show everything in the card's plain `extra` chart. With themes on, that chart is

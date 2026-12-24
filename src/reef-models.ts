@@ -9,7 +9,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
  * `?models=classic` keeps every procedural animal. A model that fails to load falls back to its
  * procedural animal. Compressed copies live in public/models/creatures (meshopt + quantized,
  * normals dropped: flat shading derives them on the GPU). */
-export type CreatureRig = 'fish' | 'finfish' | 'turtle' | 'manta' | 'manatee' | 'squid' | 'jelly' | 'octopus' | 'submarine' | 'crab';
+export type CreatureRig = 'fish' | 'finfish' | 'turtle' | 'manta' | 'manatee' | 'squid' | 'jelly' | 'octopus' | 'submarine' | 'crab' | 'seahorse';
 export type CreatureModelSpec = {
   file: string; rig: CreatureRig; scale?: number;
   /** Body wave for `fish`: [beat frequency, tail amplitude as a fraction of length, rigid head fraction]. */
@@ -52,6 +52,10 @@ export const CREATURE_MODELS: Record<string, CreatureModelSpec> = {
   aisafety: { file: 'pufferfish_v1', rig: 'finfish', swim: [2.6, .045, 0], fins: { kind: 'pectoral', frequency: 5.6, amplitude: .035 } },
   // King crab: the reef's seabed walker. `_leg` / `_legw` plus the rig pivots in the root extras drive the legs.
   kotc: { file: 'king_crab_v1', rig: 'crab' },
+  // Golden seahorse: upright hoverer (snout +X, Y up, height 1). `_curlin` / `_curlout` tail curl offsets, `_fin` /
+  // `_finu` dorsal ripple, `_pec` pectorals and `_head` nod (pivot in the root extras) drive the `seahorse` rig.
+  // Not `finfish`: its fin modes take the side from sign(z) / sign(y), and the dorsal fin straddles both planes.
+  goldgamer: { file: 'seahorse_v1', rig: 'seahorse', scale: .46 },
   // Swap a model by editing its entry (e.g. the newer tuna_v2 / mahi_v2 / sunfish_v2 / wrasse_v2 / cowfish_v2
   // files once approved: compress them into public/models/creatures first).
 };

@@ -236,7 +236,7 @@ const speciesByProject:Record<string,string>={futwar:'Whale shark',game:'Hammerh
   shotmake:'Bluefin tuna',purchase:'Squid',allstar:'Mahi-mahi',letterboxd:'Octopus',skillissue:'Lionfish',
   moneyball:'Longnose butterflyfish',archetypes:'Longhorn cowfish',singapore:'Napoleon wrasse',
   nbawins:'Clown triggerfish',macropad:'Clownfish',submarine:'Yellow submarine',
-  aisafety:'White-spotted puffer',kotc:'Red king crab'};
+  aisafety:'White-spotted puffer',kotc:'Red king crab',goldgamer:'Golden seahorse'};
 
 /** Skin response stays restrained: silver fish catch broad cool highlights while the
  * turtle and manatee remain matte. No identity-changing texture replacement. */
@@ -1312,6 +1312,51 @@ function kingCrab():Built{
   return {root:(()=>{const g=new THREE.Group();g.add(piece(parts));return g;})(),anim(){}};
 }
 
+/** Procedural golden seahorse (`?models=classic`, or if seahorse_v1.glb fails to load): the same pose as the GLB
+ * (snout +X, Y up, height 1, centred), built from faceted rings along an S-shaped spine with a curled tail. */
+function goldenSeahorse():Built{
+  const gold='#d8a43c',pale='#ecc764',dark='#a8742a';
+  const banded=(x:number,y:number,z:number,f:number)=>shade(mix(col(gold),col(pale),smooth(-.02,.06,x)).multiplyScalar(((y*30)%1+1)%1<.28?.84:1),f,.08,2);
+  const parts:Geo[]=[];
+  // Trunk and neck: rings from the belly up to the head, the belly bulging forward (+X).
+  for(let k=0;k<=9;k++){
+    const u=k/9,y=-.12+u*.42,x=-.035+.055*Math.sin(Math.PI*(u*.85+.1))-.03*u,r=.05+.03*Math.sin(Math.PI*Math.min(1,u*1.25));
+    parts.push(blob({s:[r,.042,r*.72],p:[x,y,0],top:gold,detail:1,color:banded}));
+  }
+  // Head, crown and snout.
+  parts.push(blob({s:[.075,.068,.058],p:[-.03,.37,0],top:gold,detail:1,color:banded}),
+    blob({s:[.1,.026,.026],p:[.1,.345,0],r:[0,0,-.12],top:gold,detail:1}),
+    blob({s:[.022,.02,.02],p:[.19,.333,0],top:dark,detail:0}),
+    spike([-.04,.43,0],[-.1,1,0],.022,.06,dark,4));
+  // Tail: tapering rings down, then a forward spiral at the bottom.
+  for(let k=0;k<=8;k++){
+    const u=k/8,y=-.15-u*.27,x=-.045+.02*Math.sin(u*Math.PI);
+    parts.push(blob({s:[.04-.018*u,.03,.03-.012*u],p:[x,y,0],top:gold,detail:0,color:banded}));
+  }
+  for(let k=0;k<=10;k++){
+    const a=Math.PI+k/10*Math.PI*1.7,rad=.055-.025*k/10;
+    parts.push(blob({s:[.02-.008*k/10,.02-.008*k/10,.016],p:[.01+Math.cos(a)*-rad,-.45+Math.sin(a)*-rad,0],top:dark,detail:0}));
+  }
+  parts.push(fin([-.085,.02,0],[-.16,-.04,0],[-.09,-.11,0],pale,.02),
+    ...[-1,1].map(side=>fin([-.06,.28,side*.045],[-.1,.32,side*.07],[-.1,.25,side*.065],pale,.012)),
+    ...eyes(-.005,.385,.05,.022));
+  const geometry=merge(parts);geometry.computeBoundingBox();
+  const box=geometry.boundingBox!,c=box.getCenter(new THREE.Vector3()),h=box.max.y-box.min.y;
+  geometry.translate(-c.x,-c.y,-c.z);geometry.scale(1/h,1/h,1/h);geometry.computeBoundingBox();geometry.computeBoundingSphere();
+  const root=new THREE.Group();root.add(new THREE.Mesh(geometry,bodyMat));
+  root.userData.fitScale=.46;root.userData.seahorseTip=lowestPoint(geometry);
+  return {root,anim(){}};
+}
+/** Lowest vertex of a geometry (optionally displaced by `offset`, a vec3 attribute times `amount`). */
+function lowestPoint(geometry:Geo,offset?:string,amount=0){
+  const pos=geometry.getAttribute('position'),off=offset?geometry.getAttribute(offset):undefined,low=new THREE.Vector3(0,Infinity,0);
+  for(let i=0;i<pos.count;i++){
+    const y=pos.getY(i)+(off?off.getY(i)*amount:0);
+    if(y<low.y)low.set(pos.getX(i)+(off?off.getX(i)*amount:0),y,pos.getZ(i)+(off?off.getZ(i)*amount:0));
+  }
+  return low;
+}
+
 type ModelSample=(p:THREE.Vector3,t:number,index?:number)=>THREE.Vector3;
 const modelMesh=(geometry:Geo)=>new THREE.Mesh(geometry,bodyMat);
 const firstPart=(model:CreatureModel)=>model.parts.values().next().value as Geo;
@@ -1676,6 +1721,64 @@ function crabModel(model:CreatureModel):Built{
   return {root,anim:deform(mesh,'crab-legs',v,uniforms,[.09,.09,.09],sample)};
 }
 
+/** Golden seahorse (snout +X, Y up, +Z = its left side, height 1). Baked weights: `_curlin` / `_curlout` (full
+ * offsets to a tighter / looser tail curl: pos += _curlin*max(c,0) + _curlout*max(-c,0), c in -1..1), `_head` (nod
+ * about +Z through the neck pivot in the root extras), `_fin` / `_finu` (dorsal fin: 0 root .. 1 edge, and position
+ * along its base) and `_pec` (pectorals, sign = side). The modeler's offline check found no self-intersection, seam gap
+ * or flipped face anywhere inside these limits: curl +-1, nod +-.12 rad, dorsal ripple .03 at .8 waves, pectorals .02.
+ * The tail curls and uncurls slowly while hovering and closes fully (c = 1) to grip while perched; nods come in short
+ * bursts. `reefGrip` (0 hover .. 1 perched) follows the perch schedule, so all motion is a pure function of t. */
+const SEAHORSE={curlFreq:.55,curlHover:.6,nodAngle:.1,nodFreq:1.6,nodEvery:9.3,finAmp:.03,finWaves:.8,finFreq:9,pecAmp:.016,pecFreq:7};
+/** Each 75 s: hover, then settle the tail on the coral (50-56 s), sway there, and lift off (66-72 s).
+ * `early` (s) starts the landing that much sooner and ends the lift-off that much later (the approach glides over
+ * the perch before it settles, and leaves upward before it drifts away). */
+const SEAHORSE_CYCLE=75;
+const seahorsePerch=(t:number,early=0)=>{
+  const k=((t%SEAHORSE_CYCLE)+SEAHORSE_CYCLE)%SEAHORSE_CYCLE,e=(x:number)=>{const u=clamp01(x);return u*u*u*(u*(u*6-15)+10);};
+  return k<40?0:k<61?e((k-50+early)/6):e((72+early-k)/6);
+};
+/** The animation clock runs `key.length * .37` s ahead of the route clock (see `animate`). */
+const SEAHORSE_CLOCK='goldgamer'.length*.37;
+function seahorseModel(model:CreatureModel):Built{
+  const root=new THREE.Group(),geometry=firstPart(model),mesh=modelMesh(geometry);root.add(mesh);
+  const extras=(model.extras??{}) as {nod?:{pivot?:number[]}};
+  const [px,py,pz]=extras.nod?.pivot??[-.0823,.3292,-.0007],pivot=new THREE.Vector3(px,py,pz);
+  const S=SEAHORSE,uniforms={reefTime:uniform(0),reefGrip:uniform(0)},{reefTime,reefGrip}=uniforms,p=positionGeometry as any;
+  // 1) tail curl
+  const c=tslMix(sin(reefTime.mul(S.curlFreq)).mul(S.curlHover),float(1),reefGrip);
+  let v:any=p.add(attribute('_curlin','vec3').mul(tslMax(c,0))).add(attribute('_curlout','vec3').mul(tslMax(c.negate(),0)));
+  // 2) head nod, in bursts (cubed envelope)
+  const burst=float(.5).add(float(.5).mul(sin(reefTime.mul(2*Math.PI/S.nodEvery).add(.7))));
+  const nod=sin(reefTime.mul(S.nodFreq)).mul(S.nodAngle).mul(burst.mul(burst).mul(burst)).mul(attribute('_head','float'));
+  const piv=vec3(pivot.x,pivot.y,pivot.z);
+  v=rotZ(v.sub(piv),nod).add(piv);
+  // 3) dorsal ripple travelling down the fin base, sideways; 0 at the root
+  const fin=attribute('_fin','float'),finU=attribute('_finu','float');
+  v=v.add(vec3(0,0,fin.mul(S.finAmp).mul(sin(reefTime.mul(S.finFreq).sub(finU.mul(2*Math.PI*S.finWaves))))));
+  // 4) pectorals: out from rest and back, never into the body
+  const pw=attribute('_pec','float'),aw=abs(pw),ph=reefTime.mul(S.pecFreq);
+  v=v.add(vec3(aw.mul(S.pecAmp).mul(-.5).mul(cos(ph)),0,sign(pw).mul(aw).mul(S.pecAmp).mul(float(.5).add(float(.5).mul(sin(ph))))));
+  // CPU twin (picking, envelopes): identical maths.
+  const ci=geometry.getAttribute('_curlin'),co=geometry.getAttribute('_curlout');
+  const headOf=weightOf(geometry,'_head'),finOf=weightOf(geometry,'_fin'),finUOf=weightOf(geometry,'_finu'),pecOf=weightOf(geometry,'_pec');
+  const sample:ModelSample=(q,t,i)=>{
+    const out=q.clone();if(i===undefined)return out;
+    const g=uniforms.reefGrip.value,cc=(1-g)*Math.sin(t*S.curlFreq)*S.curlHover+g,a=Math.max(cc,0),b=Math.max(-cc,0);
+    out.x+=ci.getX(i)*a+co.getX(i)*b;out.y+=ci.getY(i)*a+co.getY(i)*b;out.z+=ci.getZ(i)*a+co.getZ(i)*b;
+    const e=.5+.5*Math.sin(t*2*Math.PI/S.nodEvery+.7);
+    out.sub(pivot).applyAxisAngle(AXIS_Z,Math.sin(t*S.nodFreq)*S.nodAngle*e*e*e*headOf(i)).add(pivot);
+    out.z+=finOf(i)*S.finAmp*Math.sin(t*S.finFreq-finUOf(i)*2*Math.PI*S.finWaves);
+    const w=pecOf(i),wa=Math.abs(w),ph2=t*S.pecFreq;
+    out.x+=-.5*wa*S.pecAmp*Math.cos(ph2);out.z+=Math.sign(w)*wa*S.pecAmp*(.5+.5*Math.sin(ph2));
+    return out;
+  };
+  // Largest offsets: curl .037 (x, y), dorsal .03 (z), pectorals .016, head nod about .03 at the snout tip.
+  const move=deform(mesh,'seahorse',v as ShaderVec3,uniforms,[.07,.07,.05],sample);
+  // Tail contact point while gripping (curl fully in), in model units.
+  root.userData.seahorseTip=lowestPoint(geometry,'_curlin',1);
+  return {root,anim:t=>{reefGrip.value=seahorsePerch(t-SEAHORSE_CLOCK,1);move(t);}};
+}
+
 /** Fish with baked weights: `_tail` (0 at the head, 1 at the caudal fin) drives the body wave, so
  * rigid parts (a cowfish carapace, a sunfish body) stay rigid; `_fin` (0 at the root, 1 at the tip)
  * drives fin motion. Fin kinds: `pectoral` (paddles outward from rest and back, never into the
@@ -1746,6 +1849,7 @@ function modelCreature(model:CreatureModel|undefined):Built|null{
     case 'octopus':built=octopusModel(model);break;
     case 'submarine':built=submarineModel(model);break;
     case 'crab':built=crabModel(model);break;
+    case 'seahorse':built=seahorseModel(model);break;
   }
   built.root.userData.skin??=spec.skin??'matte';
   built.root.userData.model=spec.file;
@@ -2630,6 +2734,46 @@ export function buildAquarium(models:CreatureModels=new Map()){
       }
     };
   };
+  /** The golden seahorse hovers upright over the reef's sunny front shelf, beside the large pink brain coral: a slow
+   * vertical bob, a gentle drift and a slow turn. Once each cycle (`seahorsePerch`) it glides over the brain coral,
+   * settles the tip of its gripping tail on the dome's crown and sways there, pivoting on the tail, then lifts off.
+   * The crown is found by a ray down onto the kit brain coral once the reef has loaded (no perch without it). The
+   * hover box was chosen clear of coral, rock and dressing and of every other animal's route, so once the crown is
+   * found this body keeps its own clearance (`selfClear`): the reef's lift fields, sized for swimmers, would hold it
+   * far above the coral. */
+  // `?rock=classic` keeps the old procedural island, whose rock fills that shelf: there it hovers over open sand on
+  // the same flank instead, without perching.
+  const rockClassic=typeof location!=='undefined'&&new URLSearchParams(location.search).get('rock')==='classic';
+  const SEAHORSE_HOME=rockClassic?new THREE.Vector3(27,4.4,6):new THREE.Vector3(15.6,4.6,3.2);
+  const SEAHORSE_CROWN=new THREE.Vector3(14.7,2.78,2.77),SEAHORSE_YAW=1;
+  const seahorseHover=(b:Built)=>{
+    let tip:THREE.Vector3|null=null,anchor:THREE.Vector3|null=null,looked=0;
+    const hover=new THREE.Vector3(),perch=new THREE.Vector3(),euler=new THREE.Euler(0,0,0,'YXZ'),turn=new THREE.Quaternion();
+    const findCrown=()=>{
+      const brain=scene.getObjectByName('kitcoral-brain');if(!brain||!brain.visible)return null;
+      scene.updateMatrixWorld();const ray=new THREE.Raycaster(SEAHORSE_CROWN.clone().setY(12),new THREE.Vector3(0,-1,0),0,20);
+      const hit=ray.intersectObject(brain,false)[0];
+      return hit&&Math.abs(hit.point.y-SEAHORSE_CROWN.y)<.6?hit.point.clone().setY(hit.point.y+.02):null;
+    };
+    return (holder:THREE.Group,t:number)=>{
+      if(!tip){b.root.updateMatrix();tip=(b.root.userData.seahorseTip as THREE.Vector3).clone().applyMatrix4(b.root.matrix);}
+      if(!anchor&&!rockClassic&&(looked++<900||looked%60===0))anchor=findCrown();
+      // Without the kit brain coral (still loading, or `?rock=classic`) the reef's own lift fields keep it clear.
+      holder.userData.selfClear=!!anchor;
+      // Hover: slow bob, layered drift, a slow turn about the vertical and a slight, slow lean.
+      const dx=.75*Math.sin(t*.071+.4)+.3*Math.sin(t*.19+1.3),dz=.65*Math.cos(t*.063+.2)+.28*Math.sin(t*.23+2);
+      hover.set(SEAHORSE_HOME.x+dx,SEAHORSE_HOME.y+.22*Math.sin(t*.62)+.08*Math.sin(t*1.37+1),SEAHORSE_HOME.z+dz);
+      const yawHover=SEAHORSE_YAW+.4*Math.sin(t*.047+.6);
+      const leanX=.04*Math.sin(t*.29+.8),leanZ=.05*Math.sin(t*.41);
+      const across=anchor?seahorsePerch(t,1.5):0,down=anchor?seahorsePerch(t):0;
+      // Perched: the body sways about the gripping tail tip.
+      const swayX=.07*Math.sin(t*.83)+.02*Math.sin(t*1.9+.5),swayZ=.06*Math.sin(t*.61+1.1);
+      euler.set(leanX+(swayX-leanX)*across,yawHover+(SEAHORSE_YAW-yawHover)*across,leanZ+(swayZ-leanZ)*across,'YXZ');
+      holder.rotation.copy(euler);
+      if(anchor){perch.copy(tip).applyQuaternion(turn.setFromEuler(euler)).negate().add(anchor);}else perch.copy(hover);
+      holder.position.set(hover.x+(perch.x-hover.x)*across,hover.y+(perch.y-hover.y)*down,hover.z+(perch.z-hover.z)*across);
+    };
+  };
   // Sizes approximate adult animals in meters: length for fish, wingspan for the ray, and bell diameter for the jelly.
   if(classicSwim){
   const wanted: [keyof typeof names, () => Built, number, ReturnType<typeof orbit>][] = [
@@ -2979,6 +3123,9 @@ export function buildAquarium(models:CreatureModels=new Map()){
   // King crab: the reef's first seabed walker (same route in every motion mode).
   const crab=creature('kotc',kingCrab);
   add('kotc',crab,1.8,label('kotc'),crabWalker(crab)).holder.userData.walker=true;
+  // Golden seahorse: hovers and perches on the reef's front shelf (same route in every motion mode).
+  const seahorse=creature('goldgamer',goldenSeahorse);
+  add('goldgamer',seahorse,.3,label('goldgamer'),seahorseHover(seahorse));
 
   // ---- hover handling and per-frame update
   /** Where the camera was at the last render: hovered animals turn a little toward it. */
@@ -3050,7 +3197,7 @@ export function buildAquarium(models:CreatureModels=new Map()){
       c.move(t);
       if(motionTrace)motionTrace.set(c.key,{raw:c.holder.position.toArray(),cleared:[0,0,0],final:[0,0,0]});
       // Walkers keep to the sand themselves; the swimmers' clearance fields only ever lift.
-      if(routeClearance&&!c.holder.userData.walker)routeClearance(c.holder,c.radius);
+      if(routeClearance&&!c.holder.userData.walker&&!c.holder.userData.selfClear)routeClearance(c.holder,c.radius);
       if(motionTrace)motionTrace.get(c.key)!.cleared=c.holder.position.toArray();
       const gait=c.gait;
       c.anim(c.key==='purchase'?t:(gait?gait.clock(t):t)+c.key.length*.37);

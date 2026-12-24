@@ -6,6 +6,7 @@ import { bindFigureTooltips, extraCoveredByFigures, projectFigures, type FigureS
 import './themes/batchA.css';
 import './themes/batchB.css';
 import './themes/batchC.css';
+import './themes/goldgamer.css';
 
 export { projects };
 

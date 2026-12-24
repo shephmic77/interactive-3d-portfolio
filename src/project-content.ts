@@ -91,6 +91,7 @@ export const projects: Project[] = [
   { id:'engineering', name:'Engineering Portfolio', category:'Engineering', description:'A collection of earlier CAD and mechanical-design work, including a Formula SAE nose cone, bearing, carabiner, Zen Garden table, and 3D-printed mechanisms.', tools:['CAD','SolidWorks','Fusion 360','3D printing'], status:'Collection', color:'#d9c2a4' },
   { id:'aisafety', name:'AI Safety Transparency', category:'Data Science & ML', description:'DS 320 team project: combines frontier AI labs’ safety reports with the MIT AI Risk Repository, Epoch AI model data and independent evaluations to compare which risks each company reports, with a searchable demo website.', tools:['Python','NLP','Embeddings','GitHub Pages'], link:git+'AI-Safety-Transparency', status:'Team project · DS 320', color:'#9fd3c7' },
   { id:'kotc', name:'King of the Court', category:'Software & AI', description:'An original basketball roguelike with anthropomorphic animal athletes, built in Godot. The current prototype is a 3v3 half-court chimp scrimmage played to 11.', tools:['Godot 4.7','GDScript','Blender'], link:git+'King-Of-The-Court', status:'Early prototype · In development', color:'#e8955a' },
+  { id:'goldgamer', name:'Golden Gamer', category:'Software & AI', description:'A local Python and SQLite app with a Chrome extension that tracks progress toward a Gold rank in MapTap, Krillion and PokéChess, comparing results only against real benchmark data.', tools:['Python 3.13','SQLite','JavaScript','Chrome extension'], link:git+'Golden-Gamer', status:'Working release', color:'#eab98f' },
 ];
 
 export const engineeringWorks = [
@@ -1317,5 +1318,59 @@ export const projectDetails: Record<string, ProjectDetails> = {
       {path:'tests/gameplay/',text:'automated Godot test scripts, including full scripted games, rules and dunk clearance'},
       {path:'development/HANDOFF.md',text:'the development log, with test results and open issues'},
     ],
+  },
+
+  // Golden-Gamer (private): README.md, HANDOFF.md, CHANGELOG.md, docs/architecture.md, docs/data_sources.md,
+  // docs/ranking_methodology.md, docs/games/*.md, core.py and the test files. Personal scores and ranks stay out.
+  goldgamer: {
+    kicker:'Personal software · Working release',
+    tagline:'Track progress toward Gold in every game.',
+    overview:[
+      'Golden Gamer (“Gold Gamer” in the app) is a local Python and SQLite app with a Chrome extension. It collects permitted gameplay results from MapTap, Krillion and PokéChess, keeps a dated history on the owner’s own machine, and shows how far each game is from a Gold rank.',
+      'Its rank engine compares results only against real benchmark data, such as MapTap’s nightly score distribution, Krillion’s displayed daily percentile and PokéChess Elo buckets, and labels every estimate separately from observed facts.',
+    ],
+    question:'How close am I to Gold in each game, measured against real player populations rather than guesses?',
+    data:[
+      'MapTap: daily score and location CSV exports, plus the live profile calendar read by the extension.',
+      'Krillion: the signed-in account cache and the game’s own displayed better-than percentage for each completed daily dive.',
+      'PokéChess: ranked Elo history read with the owner’s own user ID, compared against the game’s server-wide Elo buckets.',
+      'Personal records stay in an ignored local data folder and are never committed.',
+    ],
+    stats:[{label:'Games',value:'3'},{label:'Stack',value:'Python 3.13 · SQLite'},{label:'Python tests',value:'16'},{label:'Packages',value:'Standard library only'}],
+    tools:['Python 3.13 (standard library)','SQLite','Plain JavaScript dashboard','Chrome extension (Manifest V3)','GitHub Actions CI'],
+    labels:{question:'Question',data:'Data sources',method:'From game to rank',findings:'Current release',limits:'Limits',files:'Explore the repository'},
+    tabs:{results:'Rank ladder'},
+    method:[
+      {title:'Collect',text:'The Chrome extension reads loaded game pages and account caches; a watcher imports MapTap CSV exports. It never automates gameplay or sends credentials.'},
+      {title:'Store',text:'Results are normalized into SQLite with source snapshots kept separately, so repeat imports reconcile instead of duplicating.'},
+      {title:'Compare',text:'Daily games use the mean of the last 20 matched daily percentiles, starting at 10 comparisons; PokéChess uses recent ranked Elo bounded by the server’s population buckets.'},
+      {title:'Rank',text:'A universal ladder maps percentiles to tiers: Bronze 0, Silver 25, Gold 50, Platinum 70, Diamond 85, Master 95 and Grandmaster 99.'},
+      {title:'Show',text:'A local dashboard shows each game’s comparison group, current and peak estimates, distance from Gold and dated rank history, with JSON export.'},
+    ],
+    // docs/ranking_methodology.md, "Universal ranking v1": inclusive lower bounds in percentile points.
+    chart:{kind:'bars',title:'The universal rank ladder',items:[
+      {label:'Bronze',value:0,text:'0 and up'},{label:'Silver',value:25,text:'25 and up'},{label:'Gold',value:50,text:'50 and up'},
+      {label:'Platinum',value:70,text:'70 and up'},{label:'Diamond',value:85,text:'85 and up'},{label:'Master',value:95,text:'95 and up'},
+      {label:'Grandmaster',value:99,text:'99 to 100'},
+    ],max:100,note:'Lower bound of each tier, in percentile points against the game’s comparison data. Native Elo and daily scores stay unchanged.'},
+    findings:[
+      'Working release with verified MapTap, Krillion and PokéChess imports and a live local dashboard.',
+      'Ranks appear only when enough matched comparisons exist; otherwise the game stays “pending”.',
+      'A daily refresh runs the sync and benchmark update automatically on the original computer.',
+    ],
+    limits:[
+      'Browser sync depends on the games’ current page and cache formats.',
+      'No verified representative cohort yet, so percentiles describe the available comparison data, not all players.',
+      'Krillion’s starting Gold label is provisional until ten matched days replace it.',
+      'Runs locally only; no hosted version.',
+    ],
+    files:[
+      {path:'app.py',text:'the local service: dashboard, CSV watcher and the extension’s loopback endpoint'},
+      {path:'core.py',text:'SQLite schema (games, results, sync, benchmarks, ratings) and de-duplicated imports'},
+      {path:'ranking.py',text:'benchmark-based rank estimates and their sample gates'},
+      {path:'extension/',text:'the Chrome (Manifest V3) collector for MapTap and Krillion'},
+      {path:'docs/ranking_methodology.md',text:'the universal ladder and each game’s comparison method'},
+    ],
+    repoNote:'The GitHub repository is private and requires access.',
   },
 };

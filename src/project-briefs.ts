@@ -84,4 +84,8 @@ export const projectBriefs: Record<string, { summary: string; flow: string[] }> 
     summary: 'An original basketball roguelike in Godot with animal athletes. The current prototype is a 3v3 half-court chimp scrimmage played to 11.',
     flow: ['Pass to take control of a teammate', 'Call screens, box out, steal, block and dunk', 'First to 11 with ones and twos'],
   },
+  goldgamer: {
+    summary: 'A local app that tracks how close each game is to a Gold rank. Results are compared only against real benchmark data from each game, and every estimate is labelled apart from observed facts.',
+    flow: ['Collect permitted results', 'Store a dated history', 'Compare with real benchmarks', 'Rank on one ladder', 'Show the distance from Gold'],
+  },
 };
