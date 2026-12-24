@@ -1,0 +1,173 @@
+/* =====================================================================================
+ * About me as the submarine's captain's log (round 5). See src/about-console.ts.
+ * Same glass material, gutters and placement as the round-4 About panel (beside the sub on
+ * desktop, a bottom sheet on phones); only the inside changes. Everything is static except a
+ * slow sonar sweep inside the small porthole, which stops for calm water / reduced motion.
+ * Contrast on the glass (#0a2d40): brass #f2cf6b 10.6:1, night phosphor #9ff2cf 11.9:1.
+ * ===================================================================================== */
+.ui-v3 #bio.about-v2 {
+  --log-accent: #f2cf6b;            /* the submarine's yellow, as brass */
+  --log-accent-soft: #f2cf6b2e;
+  --log-line: #f2cf6b24;
+  --log-grid: #bfe9f00a;
+  --log-sonar: #a8ebdc14;
+  --log-screen: #052133;
+  width: min(31rem, calc(100% - 2rem));
+  padding: 1.25rem 1.4rem 1.35rem;
+  overscroll-behavior: contain;
+  background:
+    /* Sonar rings spread from the porthole (top left). */
+    repeating-radial-gradient(circle at 2.9rem 2.9rem, transparent 0 2.6rem, var(--log-sonar) 2.6rem calc(2.6rem + 1px), transparent calc(2.6rem + 1px) 4.6rem),
+    /* A faint plotting grid. */
+    linear-gradient(90deg, var(--log-grid) 1px, transparent 1px) 0 0 / 1.5rem 1.5rem,
+    linear-gradient(0deg, var(--log-grid) 1px, transparent 1px) 0 0 / 1.5rem 1.5rem,
+    var(--glass);
+  border-color: color-mix(in srgb, var(--log-accent) 26%, #84d6d84d);
+}
+html.ui-v3.reef-night #bio.about-v2 {
+  --log-accent: #9ff2cf;            /* instrument phosphor after dark */
+  --log-accent-soft: #9ff2cf29;
+  --log-line: #9ff2cf26;
+  --log-grid: #9ff2cf0d;
+  --log-sonar: #9ff2cf1c;
+  --log-screen: #021a24;
+}
+
+/* Logbook header: porthole · eyebrow / name · Close */
+#bio.about-v2 > form { position: relative; z-index: 1; }
+#bio.about-v2 .log-head { display: flex; align-items: center; gap: 1rem; margin: 0 0 .35rem; }
+#bio.about-v2 .log-title { min-width: 0; }
+#bio.about-v2 .log-eyebrow, .resume-viewer .log-eyebrow {
+  margin: 0; color: var(--log-accent, #f2cf6b); font-size: .7rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+}
+#bio.about-v2 #bio-title { margin: .2rem 0 0; }
+
+/* The porthole: a brass ring with rivets around a small sonar screen. */
+.log-porthole {
+  position: relative; flex: none; width: 3.4rem; height: 3.4rem; border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--log-screen) 0 1.12rem, transparent calc(1.12rem + .5px)),
+    radial-gradient(circle at 50% 12%, var(--log-accent) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 88% 50%, var(--log-accent) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 50% 88%, var(--log-accent) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 12% 50%, var(--log-accent) 0 1.6px, transparent 2.2px),
+    conic-gradient(from 210deg, #8a6a2a, #e9c766 25%, #9a7631 50%, #d9b552 75%, #8a6a2a);
+  box-shadow: inset 0 0 0 1px #00000040, 0 .3rem .9rem #00131f80;
+}
+html.reef-night .log-porthole {
+  background:
+    radial-gradient(circle, var(--log-screen) 0 1.12rem, transparent calc(1.12rem + .5px)),
+    radial-gradient(circle at 50% 12%, #d4b25a 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 88% 50%, #d4b25a 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 50% 88%, #d4b25a 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 12% 50%, #d4b25a 0 1.6px, transparent 2.2px),
+    conic-gradient(from 210deg, #5d4a22, #b89a4c 25%, #6b5528 50%, #a88b42 75%, #5d4a22);
+  box-shadow: inset 0 0 0 1px #00000040, 0 0 1.1rem #9ff2cf26;
+}
+.log-porthole::before { /* range rings and crosshair on the screen */
+  content: ""; position: absolute; inset: calc(50% - 1.12rem); border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 .36rem, var(--log-accent-soft) .36rem calc(.36rem + 1px), transparent calc(.36rem + 1px) .72rem, var(--log-accent-soft) .72rem calc(.72rem + 1px), transparent calc(.72rem + 1px)),
+    linear-gradient(90deg, transparent calc(50% - .5px), var(--log-accent-soft) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)),
+    linear-gradient(0deg, transparent calc(50% - .5px), var(--log-accent-soft) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px));
+}
+.log-sweep {
+  position: absolute; inset: calc(50% - 1.12rem); border-radius: 50%;
+  background: conic-gradient(from 0deg, color-mix(in srgb, var(--log-accent) 42%, transparent), transparent 22%);
+  animation: log-sweep 6s linear infinite;
+}
+.log-blip { position: absolute; top: 36%; left: 60%; width: 4px; height: 4px; border-radius: 50%; background: var(--log-accent); box-shadow: 0 0 6px var(--log-accent); }
+@keyframes log-sweep { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { .log-sweep { animation: none; } }
+.reef-calm .log-sweep { animation: none; }
+
+/* Entries with gauge-style markers: a small dial whose needle sits at a different reading per entry. */
+#bio.about-v2 .log-entry { margin-top: 1rem; padding-top: .95rem; border-top: 1px dashed var(--log-line); }
+#bio.about-v2 h3 {
+  display: flex; align-items: center; gap: .55rem;
+  margin: 0 0 .45rem; padding: 0; border: 0; color: color-mix(in srgb, var(--log-accent) 72%, #e8f3f4);
+}
+.log-gauge {
+  position: relative; flex: none; width: 1.05rem; height: 1.05rem; border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--log-accent) 70%, transparent);
+  background: radial-gradient(circle, var(--log-accent) 0 1.5px, transparent 2px), #ffffff06;
+}
+.log-gauge::after {
+  content: ""; position: absolute; left: calc(50% - .75px); bottom: 50%; width: 1.5px; height: .36rem; border-radius: 1px;
+  background: var(--log-accent); transform-origin: 50% 100%; rotate: var(--needle, 0deg);
+}
+#bio.about-v2 .log-entry > p { margin: 0; color: #dbeaee; }
+
+/* Résumé actions: View (primary) and Download (secondary). Both are 44px targets. */
+#bio.about-v2 .log-actions, .resume-viewer-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+#bio.about-v2 .log-actions { margin-top: .55rem; }
+.ui-v3 #bio.about-v2 :is(.log-action, #resume-download), .resume-viewer .log-action {
+  display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: 0 1.05rem;
+  border-radius: 999px; font: inherit; font-size: .92rem; font-weight: 600; text-decoration: none; cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease, transform .18s ease;
+}
+.ui-v3 #bio.about-v2 .log-action--view { color: #1d1606; background: var(--log-accent); border: 0; box-shadow: 0 .35rem 1rem color-mix(in srgb, var(--log-accent) 18%, transparent); }
+.ui-v3 #bio.about-v2 .log-action--view:hover { background: color-mix(in srgb, var(--log-accent) 82%, #fff); transform: translateY(-1px); }
+.ui-v3 #bio.about-v2 #resume-download { color: #e9f6f7; background: #ffffff0b; border: 1px solid color-mix(in srgb, var(--log-accent) 40%, transparent); box-shadow: none; }
+.ui-v3 #bio.about-v2 #resume-download:hover { background: #ffffff1a; transform: none; }
+#bio.about-v2 .log-icon, .resume-viewer .log-icon { display: inline-grid; flex: none; }
+
+/* Contact row: LinkedIn, GitHub, Copy email; then the address. */
+#bio.about-v2 .bio-contact { margin-top: .55rem; }
+#bio.about-v2 .bio-contact a, #bio.about-v2 .log-copy { border-color: color-mix(in srgb, var(--log-accent) 30%, #9fe3e43d); }
+#bio.about-v2 .log-copy {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 1rem;
+  border: 1px solid; border-radius: 999px; background: #ffffff0b; color: #a8ebdc; font: inherit; cursor: pointer;
+  transition: background-color .18s ease, color .18s ease;
+}
+#bio.about-v2 .log-copy:hover { background: #ffffff1c; }
+#bio.about-v2 .log-copy.is-done { color: #062130; background: #a8ebdc; }
+#bio.about-v2 .log-email { margin: .45rem 0 0; font-size: .8rem; }
+#bio.about-v2 .log-email a { min-height: 32px; color: #b9d3d8; font-variant-numeric: tabular-nums; letter-spacing: .02em; text-decoration-color: #b9d3d855; text-underline-offset: 3px; }
+#bio.about-v2 .log-email a:hover { color: var(--log-accent); }
+
+/* "Email copied" toast: floats at the end of the address line (no layout shift), inside the panel's top layer.
+ * It stays rendered (only transparent) so screen readers keep it as a live region. */
+#bio.about-v2 .log-entry:has(.bio-contact) { position: relative; }
+.log-toast {
+  position: absolute; right: 0; bottom: -.2rem; z-index: 2; margin: 0; padding: .35rem .8rem;
+  border-radius: 999px; border: 1px solid #a8ebdc59; background: #062130f2; color: #e9f8f5; font-size: .8rem; font-weight: 600;
+  box-shadow: 0 .4rem 1.2rem #00131f80; opacity: 0; translate: 0 4px; pointer-events: none;
+  transition: opacity .2s ease, translate .2s var(--ease-out);
+}
+.log-toast.is-shown { opacity: 1; translate: 0 0; }
+
+/* Phones: a slightly tighter bottom sheet; the action buttons share the row. */
+@media (max-width: 899.98px) {
+  .ui-v3 #bio.about-v2 { width: min(49rem, 100%); padding: 1rem 1.15rem calc(1.1rem + env(safe-area-inset-bottom)); }
+  .log-porthole { width: 3rem; height: 3rem; }
+  #bio.about-v2 .log-head { gap: .8rem; }
+  #bio.about-v2 .log-entry { margin-top: .8rem; padding-top: .8rem; }
+}
+/* Narrow phones: the résumé actions and the contact pills line up in an even grid instead of a ragged wrap. */
+@media (max-width: 520px) {
+  #bio.about-v2 .log-actions { display: grid; grid-template-columns: 1fr; }
+  #bio.about-v2 .bio-contact { display: grid; grid-template-columns: 1fr 1fr; }
+  #bio.about-v2 .bio-contact li:last-child { grid-column: 1 / -1; }
+  .ui-v3 #bio.about-v2 :is(.log-action, #resume-download), #bio.about-v2 .bio-contact a, #bio.about-v2 .log-copy { width: 100%; justify-content: center; }
+}
+
+/* ---- Résumé viewer ---- */
+.resume-viewer {
+  --log-accent: #f2cf6b;
+  width: min(60rem, calc(100% - 2rem)); height: calc(100dvh - 2rem); max-height: none; padding: 0;
+  display: none; flex-direction: column; overflow: hidden;
+  color: var(--ink); background: var(--glass, #092637); border: 1px solid color-mix(in srgb, var(--log-accent) 26%, #84d6d84d);
+  border-radius: var(--radius-panel); box-shadow: var(--glass-sheen, none), var(--shadow-panel);
+}
+html.reef-night .resume-viewer { --log-accent: #9ff2cf; }
+.resume-viewer[open] { display: flex; }
+.resume-viewer::backdrop { background: #031c2bcc; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.resume-viewer-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem .8rem 1.25rem; border-bottom: 1px solid #ffffff14; }
+.resume-viewer-title h2 { margin: .15rem 0 0; font: 500 1.35rem/1.2 var(--font-serif); }
+.resume-viewer .log-action--quiet { color: #e9f6f7; background: #ffffff0b; border: 1px solid color-mix(in srgb, var(--log-accent) 40%, transparent); }
+.resume-viewer .log-action--quiet:hover { background: #ffffff1a; }
+.resume-viewer .log-action--icon { width: 44px; padding: 0; justify-content: center; }
+.resume-viewer-page { flex: 1; min-height: 0; padding: .75rem; background: #04182599; }
+.resume-viewer-frame { display: block; width: 100%; height: 100%; border: 0; border-radius: .5rem; background: #f4f6f7; }
+.resume-viewer :focus-visible { outline: 2px solid var(--log-accent); outline-offset: 2px; }

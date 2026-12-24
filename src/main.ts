@@ -7,6 +7,8 @@ import { creatureDistance } from './reef-picking';
 import { createReefPost, type ReefPost, type ReefQuality } from './reef-post';
 import { createNightDive, nightFromUrl } from './reef-night';
 import resumeUrl from '../output/pdf/Michael_Shepherd_Resume.pdf?url';
+import { enhanceAbout } from './about-console';
+import { tuneTouchGestures, TOUCH_SLOP } from './touch-gestures';
 import './style.css';
 
 const host = document.querySelector<HTMLElement>('#aquarium')!;
@@ -84,6 +86,8 @@ document.querySelector('#about')!.addEventListener('click', presentAbout);
 document.querySelector('#settings-button')!.addEventListener('click', () => settings.showModal());
 // Importing an asset URL does not fetch the PDF; the native download starts on activation.
 document.querySelector<HTMLAnchorElement>('#resume-download')!.href = resumeUrl;
+// Round 5: About me as the captain's log, the résumé viewer and Copy email (`?about=classic` keeps the round-4 panel).
+enhanceAbout(resumeUrl);
 for (const dialog of [picker, bio, settings]) dialog.addEventListener('click', event => {
   if (event.target !== dialog) return;
   const bounds = dialog.getBoundingClientRect();
@@ -172,6 +176,16 @@ async function start() {
   controls.minDistance = 16; controls.maxDistance = 205; controls.zoomToCursor = true;
   controls.minPolarAngle = .38; controls.maxPolarAngle = Math.PI * .485;
   controls.rotateSpeed = .6; controls.zoomSpeed = .65;
+  // Round 5 phone gestures: one finger orbits (after a small slop, so a tap never nudges the view), a pinch zooms
+  // toward its centre, and a two-finger drag orbits / tilts; each two-finger gesture commits to pinch or orbit.
+  tuneTouchGestures(controls, THREE.TOUCH);
+  /** Drop any damping OrbitControls still has queued (a fling's leftover spin), so a scripted move lands exactly. */
+  const settleControls = () => {
+    const c = controls as unknown as { _sphericalDelta: THREE.Spherical; _panOffset: THREE.Vector3; _scale: number; _performCursorZoom: boolean };
+    c._sphericalDelta.set(0, 0, 0); c._panOffset.set(0, 0, 0); c._scale = 1; c._performCursorZoom = false;
+  };
+  /** Set by a user gesture; the view only stops being "home" once that gesture actually moves the camera. */
+  let userMoving = false;
   let tween: { start: number; from: THREE.Vector3; targetFrom: THREE.Vector3; to: THREE.Vector3; target: THREE.Vector3 } | null = null;
   let homeView = true;
   let initialized = false;
@@ -187,6 +201,7 @@ async function start() {
   refreshQuality = () => { renderer.setPixelRatio(pixelRatio()); renderer.setSize(host.clientWidth, host.clientHeight); resizePost(); applyWorldQuality(); needsRender = true; };
   refreshQuality();
   function transition(to: THREE.Vector3, target: THREE.Vector3, immediate = false) {
+    settleControls(); userMoving = false;
     if (immediate || calm()) { camera.position.copy(to); controls.target.copy(target); tween = null; }
     else tween = { start: performance.now(), from: camera.position.clone(), targetFrom: controls.target.clone(), to, target };
     needsRender = true;
@@ -209,7 +224,9 @@ async function start() {
   }
   resize(); home(true); controls.update();
   reset.addEventListener('click', () => home()); window.addEventListener('resize', resize);
-  controls.addEventListener('start', () => { tween = null; homeView = false; });
+  controls.addEventListener('start', () => { tween = null; userMoving = true; });
+  let glideBusy = () => false;
+  controls.addEventListener('change', () => { if (userMoving && !glideBusy()) homeView = false; });
   canvas.addEventListener('wheel', () => { tween = null; homeView = false; }, { passive: true });
   loader.querySelector('p')!.textContent = 'Shaping the reef…';
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
@@ -304,7 +321,7 @@ async function start() {
     glide?.done();
     return new Promise<void>(resolve => {
       controls.minDistance = Math.min(BASE_MIN_DISTANCE, minDistance);
-      tween = null;
+      tween = null; settleControls(); userMoving = false;
       glide = { start: performance.now(), duration, from: { position: from.position.clone(), target: from.target.clone() }, goal, minDistance, done: resolve, arc: 0, resolveAt: options.resolveAt ?? 1 };
       if (calm()) { goal(goalPose); camera.position.copy(goalPose.position); controls.target.copy(goalPose.target); glide = null; resolve(); }
       else if (options.avoidRock) glide.arc = pathArc(glide);
@@ -666,8 +683,9 @@ async function start() {
   function glideBack() {
     const back = returnView; returnView = null;
     if (!back) return;
-    const pose = back.home ? homePose() : back;
-    void startGlide({ position: camera.position, target: controls.target }, out => { out.position.copy(pose.position); out.target.copy(pose.target); }, BASE_MIN_DISTANCE, 1100)
+    // Home is re-read every frame, so a resize or rotation while the card was open still lands on the current home pose.
+    const goal = (out: Pose) => { const pose = back.home ? homePose() : back; out.position.copy(pose.position); out.target.copy(pose.target); };
+    void startGlide({ position: camera.position, target: controls.target }, goal, BASE_MIN_DISTANCE, 1100)
       .then(() => { if (!glide) controls.minDistance = BASE_MIN_DISTANCE; homeView = back.home; });
   }
   // Closing the card (Esc, Close, backdrop, browser Back) glides back unless another project took over.
@@ -681,7 +699,8 @@ async function start() {
     glidePose(glide, glideEase(t), goalPose, livePose);
     needsRender = true;
     if (t >= glide.resolveAt) glide.done();
-    if (t === 1) { const done = glide.done; glide = null; done(); }
+    // Land exactly on the goal: nothing queued in OrbitControls may nudge the camera after the glide.
+    if (t === 1) { const done = glide.done; glide = null; settleControls(); done(); }
   }
   function showHover(hit: Hit | null) {
     if (hover !== hit) { needsRender = true; feedbackUntil = performance.now() + 400; }
@@ -757,7 +776,7 @@ async function start() {
     pointerPosition = null; showHover(null);
   });
   canvas.addEventListener('pointermove', event => {
-    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > (event.pointerType === 'touch' ? 11 : 7)) press = null;
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > (event.pointerType === 'touch' ? TOUCH_SLOP : 7)) press = null;
     if (!event.buttons && event.pointerType !== 'touch') { pointerPosition = { x: event.clientX, y: event.clientY, type: event.pointerType }; needsRender = true; }
   });
   canvas.addEventListener('pointerup', event => {
@@ -807,6 +826,7 @@ async function start() {
   const frameSamples: number[] = [];
   let slowWindows = 0;
   controls.addEventListener('change', requestRender);
+  glideBusy = () => glide !== null;
   reducedMotion.addEventListener('change', () => { needsRender = true; });
   motionControl.addEventListener('change', () => { needsRender = true; });
   canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); status.textContent = 'The reef is resting. Projects remain available below.'; });
