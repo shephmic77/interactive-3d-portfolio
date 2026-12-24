@@ -9,6 +9,8 @@
     "preview": "vite preview --host 127.0.0.1",
     "build:standalone": "node scripts/build-preview.mjs",
     "check:content": "node scripts/qa-checks.mjs",
+    "check:visual": "node scripts/visual-check.mjs",
+    "measure:load": "node scripts/measure-load.mjs",
     "review:creatures": "node scripts/build-creature-review.mjs"
   },
   "dependencies": {

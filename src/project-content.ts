@@ -1,10 +1,10 @@
 
-import realmPlanner from './assets/realm-planner.png';
-import realmGawain from './assets/realm-gawain-idle.png';
-import realmGawainCombat from './assets/realm-gawain-combat.png';
-import realmGawainAbility from './assets/realm-gawain-ability.png';
-import aiSafetyCoverage from './assets/aisafety-coverage-heatmap.png';
-import aiSafetyBreadth from './assets/aisafety-breadth-trends.png';
+import realmPlanner from './assets/realm-planner.webp';
+import realmGawain from './assets/realm-gawain-idle.webp';
+import realmGawainCombat from './assets/realm-gawain-combat.webp';
+import realmGawainAbility from './assets/realm-gawain-ability.webp';
+import aiSafetyCoverage from './assets/aisafety-coverage-heatmap.webp';
+import aiSafetyBreadth from './assets/aisafety-breadth-trends.webp';
 import kotcAttack from './assets/kotc-three-attack.jpg';
 import kotcDunk from './assets/kotc-three-dunk.jpg';
 import kotcSheet from './assets/kotc-chimp-animation-sheet.jpg';

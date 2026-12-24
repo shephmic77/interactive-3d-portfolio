@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 // Production remains Vite's split, cacheable build; this is for local review only.
 const result=await build({entryPoints:['src/main.ts'],bundle:true,write:false,
   outfile:'reef-preview.js',format:'esm',minify:true,
-  loader:{'.pdf':'dataurl','.png':'dataurl','.jpg':'dataurl'}});
+  loader:{'.pdf':'dataurl','.png':'dataurl','.jpg':'dataurl','.webp':'dataurl'}});
 const javascript=result.outputFiles.find(file=>file.path.endsWith('.js')).text;
 const css=result.outputFiles.find(file=>file.path.endsWith('.css'))?.text??'';
 const html=(await readFile('index.html','utf8')).replace(
