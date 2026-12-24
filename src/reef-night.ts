@@ -213,7 +213,9 @@ export function createNightDive(world: NightWorld, opts: { calm: () => boolean }
     const beamLength = 7.5 / scale;
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
     material.colorNode = vec3(1, .9, .68);
-    material.opacityNode = beamOpacityNode(beamOpacity);
+    // `blink` (1 at rest) is the aquarium's hover / selection lamp blink.
+    const blink = uniform(1);
+    material.opacityNode = beamOpacityNode(beamOpacity).mul(blink);
     beam = new THREE.Mesh(headlightCone(), material);
     beam.name = 'submarine-headlight';
     beam.scale.set(beamLength, beamLength * .9, beamLength * .9);
@@ -221,6 +223,7 @@ export function createNightDive(world: NightWorld, opts: { calm: () => boolean }
     beam.rotation.z = -.12;
     beam.visible = false; beam.renderOrder = 4; beam.frustumCulled = false;
     beam.raycast = () => {};
+    beam.userData.blink = blink;
     hull.parent.add(beam);
   }
 

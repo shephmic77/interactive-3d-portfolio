@@ -651,6 +651,8 @@ async function start() {
   }
   const framedGlide = (key: string, members: Hit[]) => {
     if (!members.length) return Promise.resolve();
+    // The animal reacts once (a short beat of its hover move) as the camera sets off, then holds a calm pose.
+    world.react(key);
     const { goal, distance, duration } = frameSubject(members, key);
     // The card starts opening during the slow final fifth of the glide, so the camera settles as it arrives.
     return startGlide({ position: camera.position, target: controls.target }, goal, distance - 1, duration, { resolveAt: .8, avoidRock: true });
@@ -683,7 +685,7 @@ async function start() {
   }
   function showHover(hit: Hit | null) {
     if (hover !== hit) { needsRender = true; feedbackUntil = performance.now() + 400; }
-    hover = hit; world.setHovered(hit ?? selected); canvas.style.cursor = hit ? 'pointer' : 'grab';
+    hover = hit; world.setHovered(hit ?? selected, !hit); canvas.style.cursor = hit ? 'pointer' : 'grab';
     label.hidden = !hit;
     if (hit) {
       const key = projectKey(String(hit.object.userData.key));
@@ -827,6 +829,8 @@ async function start() {
     const frameStart = performance.now();
     frameSamples.push(now - previousRender); if (frameSamples.length > 240) frameSamples.shift();
     if (!modal && !calm()) swimTime += delta;
+    // Shy drift only with the free camera: frozen during glides and while a card or the About panel is framed.
+    world.setShy(!modal && !glide && !returnView);
     const animationStart = performance.now(); if (!modal) world.animate(swimTime, delta);
     animationTotal += performance.now() - animationStart;
     if (tween) {

@@ -12,7 +12,11 @@ type Creature = { key: string; species: string; holder: THREE.Group; visual: THR
   /** Pufferfish inflation uniforms and the eased hover level (0 rest .. 1 fully puffed). */
   puffs?: THREE.UniformNode<number>[]; puffLevel?: number;
   /** Default motion layer: species secondary motion, eased hover turn and fin flare uniforms. */
-  life?: Life; look?: number; lift?: number; fins?: { u: THREE.UniformNode<number>; base: number }[]; holds?: THREE.UniformNode<number>[]; stroke?: number; flash?: number };
+  life?: Life; look?: number; lift?: number; fins?: { u: THREE.UniformNode<number>; base: number }[]; holds?: THREE.UniformNode<number>[]; stroke?: number; flash?: number;
+  /** Behaviour layer (round 4): every motion uniform by name, the eased signature level and its clock, the selection
+   * reaction clock (-1 idle), which side the viewer is on, the propeller's extra spin and the shy drift (offset, velocity). */
+  u?: MotionUniforms; sig?: number; sigClock?: number; react?: number; side?: number; viewYaw?: number; spin?: number;
+  shy?: { o: THREE.Vector3; v: THREE.Vector3; max: number; up: number; active: boolean } };
 /** Secondary motion applied to a creature's `visual` group (never its route): body recoil yaw in
  * time with the tail beat, heave and nod from power strokes, rolls, and idle looks and nibbles.
  * Angles in radians; `heave` is a fraction of the body radius. Pure functions of t (hover aside). */
@@ -45,6 +49,11 @@ const HOLD_WINDOW=5.5, HOLD_TAPS=[...Array(9)].map((_,k)=>.5-.5*Math.cos(2*Math.
 const HOLD_SUM=HOLD_TAPS.reduce((a,b)=>a+b,0);
 /** Pufferfish inflate / deflate time on hover (s). */
 const PUFF_TIME=.4;
+/** Round 4 behaviour layer: a signature hover move per animal, a short reaction when one is selected, and shy
+ * drift away from a very close free camera. Default motion only; `?behave=classic` keeps the round 3 hover. */
+const BEHAVE = ANIM && !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('behave') === 'classic');
+/** Signature ease in / out time (s), selection reaction length (s). */
+const SIG_TIME=.45, REACT_TIME=.6;
 /** Creature skins: classic Phong (auto-converted by WebGPURenderer) or Phong node materials with GPU motion. */
 type Skin = THREE.MeshPhongMaterial | THREE.MeshPhongNodeMaterial;
 type HitTarget = { object: THREE.Object3D; label: string; visual: THREE.Object3D };
@@ -1373,11 +1382,14 @@ const weightOf=(geometry:Geo,name:string)=>{const a=geometry.getAttribute(name);
 const TURTLE_SKEW=.55;
 /** Glide pose offsets [lift, sweep, trim] (radians at full flipper weight). */
 const TURTLE_HOLD:[number,number,number]=[.06,-.62,.06];
+/** Neck pivot (model space): the shell's front rim ends at x ~ .25; head and neck lie ahead of it. */
+const TURTLE_NECK:V3=[.25,.12,0];
 function turtleModel(model:CreatureModel):Built{
   const root=new THREE.Group(),geometry=firstPart(model),mesh=modelMesh(geometry);root.add(mesh);
   // reefHold (0..1, default motion): glide phases fold the front flippers back along the shell.
-  const uniforms={reefTime:uniform(0),reefStroke:uniform(1),reefHold:uniform(0)};
-  const {reefTime,reefStroke,reefHold}=uniforms;
+  // reefHeadLift / reefHeadYaw (signature hover move, 0 at rest): the head and neck lift and turn about the neck.
+  const uniforms={reefTime:uniform(0),reefStroke:uniform(1),reefHold:uniform(0),reefHeadLift:uniform(0),reefHeadYaw:uniform(0)};
+  const {reefTime,reefStroke,reefHold,reefHeadLift,reefHeadYaw}=uniforms;
   const f=attribute('_flipper','float'),w=abs(f),side=sign(f),p=positionGeometry as any;
   const front=smoothstep(-.22,-.12,p.x),rear=float(1).sub(front);
   const effort=float(.58).add(float(.42).mul(smoothstep(-.4,.8,sin(reefTime.mul(.49))))).mul(reefStroke);
@@ -1391,8 +1403,20 @@ function turtleModel(model:CreatureModel):Built{
   let v:ShaderVec3=p.sub(pivot);
   v=rotY(v,side.mul(front).mul(w).mul(sweep));
   v=rotX(v,side.negate().mul(w).mul(front.mul(lift).add(rear.mul(trim))));
-  const flipper=weightOf(geometry,'_flipper');
+  // Head and neck: everything ahead of the shell's front rim (x > .25, never a flipper) bends about the neck.
+  const headOf=(x:number,flipperWeight:number)=>smooth(TURTLE_NECK[0],TURTLE_NECK[0]+.08,x)*(1-smooth(0,.05,flipperWeight));
+  const headMask=smoothstep(TURTLE_NECK[0],TURTLE_NECK[0]+.08,p.x).mul(float(1).sub(smoothstep(0,.05,w)));
+  const neck=vec3(...TURTLE_NECK);
+  const flipped=(pivot as any).add(v);
+  const headed=neck.add(rotY(rotZ(flipped.sub(neck),reefHeadLift.mul(headMask)),reefHeadYaw.mul(headMask)));
+  const flipper=weightOf(geometry,'_flipper'),NECK=new THREE.Vector3(...TURTLE_NECK);
   const sample:ModelSample=(q,t,i)=>{
+    const out=flipperSample(q,t,i),hl=uniforms.reefHeadLift.value,hy=uniforms.reefHeadYaw.value;
+    if(!hl&&!hy)return out;
+    const m=headOf(q.x,Math.abs(flipper(i)));if(!m)return out;
+    return out.sub(NECK).applyAxisAngle(AXIS_Z,hl*m).applyAxisAngle(AXIS_Y,hy*m).add(NECK);
+  };
+  const flipperSample:ModelSample=(q,t,i)=>{
     const fw=flipper(i),ww=Math.abs(fw),sd=Math.sign(fw);if(!ww)return q.clone();
     const fr=smooth(-.22,-.12,q.x),re=1-fr,eff=(.58+.42*smooth(-.4,.8,Math.sin(t*.49)))*uniforms.reefStroke.value,ph=ANIM?skew(t*1.65,TURTLE_SKEW):t*1.65;
     const H=ANIM?uniforms.reefHold.value:0,keep=1-H;
@@ -1401,7 +1425,7 @@ function turtleModel(model:CreatureModel):Built{
     return q.clone().sub(pv).applyAxisAngle(AXIS_Y,sd*fr*ww*sw)
       .applyAxisAngle(AXIS_X,-sd*ww*(fr*li+re*tr)).add(pv);
   };
-  const animate=deform(mesh,"turtle-flippers",(pivot as any).add(v),uniforms,ANIM?[.22,.17,.22]:[.17,.17,.17],sample);
+  const animate=deform(mesh,"turtle-flippers",headed,uniforms,ANIM?[.22,.17,.22]:[.17,.17,.17],sample);
   return {root,anim:animate};
 }
 
@@ -1466,15 +1490,16 @@ function manateeModel(model:CreatureModel):Built{
 const SQUID_FIN_WAVE=22;
 function squidModel(model:CreatureModel):Built{
   const root=new THREE.Group(),geometry=firstPart(model),mesh=modelMesh(geometry);root.add(mesh);
-  const uniforms={reefTime:uniform(0)};
-  const {reefTime}=uniforms,p=positionGeometry as any;
+  // reefFinGain (signature hover move, 1 at rest) scales the fin ripple.
+  const uniforms={reefTime:uniform(0),reefFinGain:uniform(1)};
+  const {reefTime,reefFinGain}=uniforms,p=positionGeometry as any;
   const jet=smoothstep(-.25,.95,sin(reefTime.mul(2)));
   const width=float(1.055).sub(float(.17).mul(smoothstep(-.38,.93,sin(reefTime.mul(2).sub(.25)))));
   const q=vec3(0,p.y.add(.01),p.z),r=tslMax(length(q),1e-4);
   const squeeze=q.mul(tslMin(r,.085).div(r)).mul(float(1).sub(width)).mul(smoothstep(.03,.10,p.x)).negate();
   const finStroke=float(1).sub(jet.mul(.72));
   // Default motion: a ripple runs back along the fin (from the mantle tip) instead of a rigid flap.
-  const fin=tslMax(0,abs(p.z).sub(.055)).mul(smoothstep(.26,.32,p.x)).mul(.6).mul(finStroke).mul(sin(ANIM?reefTime.mul(4.2).add(p.x.mul(SQUID_FIN_WAVE)):reefTime.mul(4.2)));
+  const fin=tslMax(0,abs(p.z).sub(.055)).mul(smoothstep(.26,.32,p.x)).mul(.6).mul(finStroke).mul(reefFinGain).mul(sin(ANIM?reefTime.mul(4.2).add(p.x.mul(SQUID_FIN_WAVE)):reefTime.mul(4.2)));
   const u=clamp(p.x.negate().sub(.06).div(.44),0,1),wave=u.mul(u).mul(.05).mul(float(1).sub(jet.mul(.6)));
   const gather=float(1).sub(jet.mul(.3).mul(u));
   const arms=vec3(0,p.y.add(.01).mul(gather.sub(1)).add(wave.mul(sin(reefTime.mul(2).sub(u.mul(2.6)).add(p.z.mul(9))))),
@@ -1482,7 +1507,7 @@ function squidModel(model:CreatureModel):Built{
   const sample:ModelSample=(v,t)=>{
     const j=smooth(-.25,.95,Math.sin(t*2)),wd=1.055-.17*smooth(-.38,.93,Math.sin(t*2-.25));
     const qy=v.y+.01,rr=Math.max(Math.hypot(qy,v.z),1e-4),k=-Math.min(rr,.085)/rr*(1-wd)*smooth(.03,.10,v.x);
-    const fn=Math.max(0,Math.abs(v.z)-.055)*smooth(.26,.32,v.x)*.6*(1-.72*j)*Math.sin(t*4.2+(ANIM?v.x*SQUID_FIN_WAVE:0));
+    const fn=Math.max(0,Math.abs(v.z)-.055)*smooth(.26,.32,v.x)*.6*(1-.72*j)*uniforms.reefFinGain.value*Math.sin(t*4.2+(ANIM?v.x*SQUID_FIN_WAVE:0));
     const uu=clamp01((-v.x-.06)/.44),wv=uu*uu*.05*(1-.6*j),g=1-.3*j*uu;
     return new THREE.Vector3(v.x,v.y+qy*k+fn+qy*(g-1)+wv*Math.sin(t*2-uu*2.6+v.z*9),
       v.z+v.z*k+v.z*(g-1)+wv*Math.sin(t*2+1.3-uu*2.6+v.y*9));
@@ -1534,21 +1559,25 @@ function jellyModel(model:CreatureModel):Built{
 /** Octopus (sprawled, mantle +X): baked `_arm` (0 on the mantle, 1 at the tips). Arms lift together
  * in a slow umbrella beat with a travelling wave and gather slightly; the body hovers. */
 const OCTO_SKEW=.5;
+/** Hover curl at full strength: arm-tip lift, inward gather (fractions of the model) and mantle swell. */
+const OCTO_CURL:V3=[.075,.05,.07];
 function octopusModel(model:CreatureModel):Built{
   const root=new THREE.Group(),body=new THREE.Group();root.add(body);
   const geometry=firstPart(model),mesh=modelMesh(geometry);body.add(mesh);
-  const uniforms={reefTime:uniform(0),reefAmplitude:uniform(1)};
-  const {reefTime,reefAmplitude}=uniforms,p=positionGeometry as any,a=attribute('_arm','float');
+  // reefCurl (signature hover move, 0 at rest): the arm tips curl up and in and the mantle swells.
+  const uniforms={reefTime:uniform(0),reefAmplitude:uniform(1),reefCurl:uniform(0)};
+  const {reefTime,reefAmplitude,reefCurl}=uniforms,p=positionGeometry as any,a=attribute('_arm','float');
   const a2=a.mul(a).mul(reefAmplitude);
   let vertex:ShaderVec3;
   if(ANIM){
     // Default motion: a skewed umbrella beat (arms snap down and together, then drift open),
     // a curl wave that travels out to the tips, and a slow breathing swell of the mantle.
     const raw=reefTime.mul(1.5),umbrella=sin(raw.sub(sin(raw).mul(OCTO_SKEW)));
-    const lift=a2.mul(float(.06).mul(umbrella).add(float(.045).mul(sin(reefTime.mul(2.2).sub(a.mul(4)).add(p.x.mul(6)).add(p.z.mul(5))))));
-    const gather=a2.mul(.07).mul(float(.5).sub(float(.5).mul(umbrella))).negate();
+    const lift=a2.mul(float(.06).mul(umbrella).add(float(.045).mul(sin(reefTime.mul(2.2).sub(a.mul(4)).add(p.x.mul(6)).add(p.z.mul(5))))))
+      .add(a.mul(a).mul(reefCurl).mul(OCTO_CURL[0]));
+    const gather=a2.mul(.07).mul(float(.5).sub(float(.5).mul(umbrella))).negate().sub(a.mul(reefCurl).mul(OCTO_CURL[1]));
     const mantle=smoothstep(.02,.12,p.y).mul(smoothstep(-.02,.12,p.x)).mul(float(1).sub(smoothstep(0,.05,a)));
-    const swell=mantle.mul(.05).mul(sin(reefTime.mul(1.1).add(.5)));
+    const swell=mantle.mul(float(.05).mul(sin(reefTime.mul(1.1).add(.5))).add(reefCurl.mul(OCTO_CURL[2])));
     vertex=vec3(p.x.add(p.x.sub(.08).mul(gather)).add(p.x.sub(.13).mul(swell)),p.y.add(lift).add(p.y.sub(.07).mul(swell)),p.z.add(p.z.mul(gather)).add(p.z.mul(swell)));
   }else{
     const lift=a2.mul(float(.05).mul(sin(reefTime.mul(1.5))).add(float(.035).mul(sin(reefTime.mul(2).sub(a.mul(3)).add(p.x.mul(6)).add(p.z.mul(5))))));
@@ -1560,8 +1589,9 @@ function octopusModel(model:CreatureModel):Built{
     const aa=arm(i),k=aa*aa*uniforms.reefAmplitude.value;
     if(ANIM){
       const um=Math.sin(skew(t*1.5,OCTO_SKEW));
-      const l=k*(.06*um+.045*Math.sin(t*2.2-aa*4+q.x*6+q.z*5)),g=-k*.07*(.5-.5*um);
-      const sw=smooth(.02,.12,q.y)*smooth(-.02,.12,q.x)*(1-smooth(0,.05,aa))*.05*Math.sin(t*1.1+.5);
+      const cu=uniforms.reefCurl.value;
+      const l=k*(.06*um+.045*Math.sin(t*2.2-aa*4+q.x*6+q.z*5))+aa*aa*cu*OCTO_CURL[0],g=-k*.07*(.5-.5*um)-aa*cu*OCTO_CURL[1];
+      const sw=smooth(.02,.12,q.y)*smooth(-.02,.12,q.x)*(1-smooth(0,.05,aa))*(.05*Math.sin(t*1.1+.5)+cu*OCTO_CURL[2]);
       return new THREE.Vector3(q.x+(q.x-.08)*g+(q.x-.13)*sw,q.y+l+(q.y-.07)*sw,q.z+q.z*g+q.z*sw);
     }
     if(!k)return q.clone();
@@ -1641,6 +1671,8 @@ type CrabRig=Record<string,{hip:number[];knee:number[];axis:number[];out:number[
  * middle-leg swing (rad), swing-phase lift (rad, negative raises) and knee fold (rad). */
 const CRAB_DUTY=.6,CRAB_SWING=.18,CRAB_LIFT=-.40,CRAB_KNEE=.32;
 const CRAB_LIMBS=[1,2,3,4,-1,-2,-3,-4],CRAB_GROUP_A=new Set([2,-3,4]);
+/** Claw raise at full strength (rad): knee flex, lift about the hip hinge (negative raises) and outward swing. */
+const CRAB_RAISE:V3=[-.55,-.35,.25];
 /** Rotation of a relative vector about a unit axis (TSL), matching Vector3.applyAxisAngle. */
 const rotAxis=(v:ShaderVec3,axis:ShaderVec3,angle:ShaderVec3)=>{
   const c=cos(angle as any),s=sin(angle as any);
@@ -1662,18 +1694,20 @@ function crabModel(model:CreatureModel):Built{
   const amplitude=(k:number)=>CRAB_SWING*reference/lever(k);
   root.userData.crabStride=2*CRAB_SWING*reference/CRAB_DUTY;
   root.userData.groundY=(model.extras?.ground_y as number|undefined)??geometry.boundingBox?.min.y;
-  const uniforms={reefTime:uniform(0),reefWalk:uniform(.05),reefGait:uniform(1)};
+  // reefRaise (signature hover move, 0 at rest): both claws lift about their hips and open outward a little.
+  const uniforms={reefTime:uniform(0),reefWalk:uniform(.05),reefGait:uniform(1),reefRaise:uniform(0)};
   // Per-leg ground correction (rad about the hip hinge, + lowers), set each frame by the walker so every foot
   // meets the sand under it even where the sand is not flat.
   const feet=new Map(CRAB_LIMBS.filter(k=>Math.abs(k)>1).map(k=>[k,uniform(0)]));
-  const {reefTime,reefWalk,reefGait}=uniforms,p=positionGeometry as any;
+  const {reefTime,reefWalk,reefGait,reefRaise}=uniforms,p=positionGeometry as any;
   const leg=attribute('_leg','float'),w=attribute('_legw','float');
   /** Knee, lift and swing angles of limb k (CPU mirror of the shader below). */
   const angles=(k:number,walk:number,t:number,gait:number):[number,number,number]=>{
     const side=Math.sign(k);
     if(Math.abs(k)===1){
       const phase=k>0?0:1.9;
-      return [.06*Math.sin(t*.83+phase),(-.03+.05*Math.sin(t*.41+phase))*gait,side*.05*Math.sin(t*.57+phase)*gait];
+      const raise=uniforms.reefRaise.value;
+      return [.06*Math.sin(t*.83+phase)+CRAB_RAISE[0]*raise,(-.03+.05*Math.sin(t*.41+phase))*gait+CRAB_RAISE[1]*raise,side*(.05*Math.sin(t*.57+phase)*gait+CRAB_RAISE[2]*raise)];
     }
     const u=walk+(CRAB_GROUP_A.has(k)?0:.5),f=u-Math.floor(u),A=amplitude(k);
     const foot=feet.get(k)!.value;
@@ -1689,9 +1723,9 @@ function crabModel(model:CreatureModel):Built{
     let kn:any,li:any,sw:any;
     if(Math.abs(k)===1){
       const phase=k>0?0:1.9;
-      kn=sin(reefTime.mul(.83).add(phase)).mul(.06);
-      li=float(-.03).add(sin(reefTime.mul(.41).add(phase)).mul(.05)).mul(reefGait);
-      sw=sin(reefTime.mul(.57).add(phase)).mul(.05*side).mul(reefGait);
+      kn=sin(reefTime.mul(.83).add(phase)).mul(.06).add(reefRaise.mul(CRAB_RAISE[0]));
+      li=float(-.03).add(sin(reefTime.mul(.41).add(phase)).mul(.05)).mul(reefGait).add(reefRaise.mul(CRAB_RAISE[1]));
+      sw=sin(reefTime.mul(.57).add(phase)).mul(.05*side).mul(reefGait).add(reefRaise.mul(CRAB_RAISE[2]*side));
     }else{
       const A=amplitude(k),f=fract(reefWalk.add(CRAB_GROUP_A.has(k)?0:.5));
       const lifted=step(CRAB_DUTY,f),s=clamp(f.sub(CRAB_DUTY).div(1-CRAB_DUTY),0,1);
@@ -1743,13 +1777,14 @@ function seahorseModel(model:CreatureModel):Built{
   const root=new THREE.Group(),geometry=firstPart(model),mesh=modelMesh(geometry);root.add(mesh);
   const extras=(model.extras??{}) as {nod?:{pivot?:number[]}};
   const [px,py,pz]=extras.nod?.pivot??[-.0823,.3292,-.0007],pivot=new THREE.Vector3(px,py,pz);
-  const S=SEAHORSE,uniforms={reefTime:uniform(0),reefGrip:uniform(0)},{reefTime,reefGrip}=uniforms,p=positionGeometry as any;
+  // reefNodGain (1 at rest) scales the idle nod; reefNod (0 at rest) adds the signature hover nod (rad, within +-.12).
+  const S=SEAHORSE,uniforms={reefTime:uniform(0),reefGrip:uniform(0),reefNodGain:uniform(1),reefNod:uniform(0)},{reefTime,reefGrip,reefNodGain,reefNod}=uniforms,p=positionGeometry as any;
   // 1) tail curl
   const c=tslMix(sin(reefTime.mul(S.curlFreq)).mul(S.curlHover),float(1),reefGrip);
   let v:any=p.add(attribute('_curlin','vec3').mul(tslMax(c,0))).add(attribute('_curlout','vec3').mul(tslMax(c.negate(),0)));
   // 2) head nod, in bursts (cubed envelope)
   const burst=float(.5).add(float(.5).mul(sin(reefTime.mul(2*Math.PI/S.nodEvery).add(.7))));
-  const nod=sin(reefTime.mul(S.nodFreq)).mul(S.nodAngle).mul(burst.mul(burst).mul(burst)).mul(attribute('_head','float'));
+  const nod=sin(reefTime.mul(S.nodFreq)).mul(S.nodAngle).mul(burst.mul(burst).mul(burst)).mul(reefNodGain).add(reefNod).mul(attribute('_head','float'));
   const piv=vec3(pivot.x,pivot.y,pivot.z);
   v=rotZ(v.sub(piv),nod).add(piv);
   // 3) dorsal ripple travelling down the fin base, sideways; 0 at the root
@@ -1766,7 +1801,7 @@ function seahorseModel(model:CreatureModel):Built{
     const g=uniforms.reefGrip.value,cc=(1-g)*Math.sin(t*S.curlFreq)*S.curlHover+g,a=Math.max(cc,0),b=Math.max(-cc,0);
     out.x+=ci.getX(i)*a+co.getX(i)*b;out.y+=ci.getY(i)*a+co.getY(i)*b;out.z+=ci.getZ(i)*a+co.getZ(i)*b;
     const e=.5+.5*Math.sin(t*2*Math.PI/S.nodEvery+.7);
-    out.sub(pivot).applyAxisAngle(AXIS_Z,Math.sin(t*S.nodFreq)*S.nodAngle*e*e*e*headOf(i)).add(pivot);
+    out.sub(pivot).applyAxisAngle(AXIS_Z,(Math.sin(t*S.nodFreq)*S.nodAngle*e*e*e*uniforms.reefNodGain.value+uniforms.reefNod.value)*headOf(i)).add(pivot);
     out.z+=finOf(i)*S.finAmp*Math.sin(t*S.finFreq-finUOf(i)*2*Math.PI*S.finWaves);
     const w=pecOf(i),wa=Math.abs(w),ph2=t*S.pecFreq;
     out.x+=-.5*wa*S.pecAmp*Math.cos(ph2);out.z+=Math.sign(w)*wa*S.pecAmp*(.5+.5*Math.sin(ph2));
@@ -1911,6 +1946,70 @@ const LIFE:Record<string,Life>={
   submarine:{turn:.12},
   // Pufferfish: slow, fin-driven hovering by the reef; looks around and picks at the sand.
   aisafety:{wave:3.4,yaw:.04,look:.3,nibble:.22,turn:.32},
+};
+
+/** One frame of a signature move at full strength. Angles in radians (added to the visual group), offsets in body
+ * radii (the visual group's frame), scale and gain fields are fractions added to 1; the rest drive motion uniforms. */
+type SigPose={yaw:number;pitch:number;roll:number;x:number;y:number;z:number;sx:number;sy:number;fin:number;amp:number;turn:number;
+  hold:number;curl:number;raise:number;nod:number;grip:number;finGain:number;headLift:number;headYaw:number;spin:number;blink:number;tighten:number;flash:number};
+const sigPose=():SigPose=>({yaw:0,pitch:0,roll:0,x:0,y:0,z:0,sx:0,sy:0,fin:0,amp:0,turn:0,hold:0,curl:0,raise:0,nod:0,grip:0,finGain:0,headLift:0,headYaw:0,spin:0,blink:0,tighten:0,flash:0});
+const TAU=Math.PI*2;
+/** Building blocks; every one is 0 at s = 0, so a move always starts from the swimming pose. */
+const sigWave=(s:number,period:number)=>Math.sin(TAU*s/period);
+/** A smooth (sin²) bump of width `w` once every `period` seconds, starting `at` seconds in. */
+const sigBump=(s:number,period:number,w:number,at=0)=>{const u=(((s-at)%period)+period)%period/w;return s<at||u>=1?0:Math.sin(Math.PI*u)**2;};
+/** Ease into a held pose over `time` seconds. */
+const sigRise=(s:number,time:number)=>lifeSmoother(0,time,s);
+/** Signature hover move per animal: `side` is +1 when the viewer is on the animal's +Z side, `toward` the yaw that
+ * would face the viewer. `peak` (s) is the moment of the move used for the selection reaction. */
+const SIGNATURES:Record<string,{peak:number;move:(s:number,o:SigPose,side:number,toward:number)=>void}>={
+  // Whale shark: a slow, lazy roll onto its side toward you and back.
+  futwar:{peak:4,move:(s,o,side)=>{o.roll=side*.2*(1-Math.cos(TAU*s/8))/2;o.pitch=.025*sigWave(s,8);}},
+  // Hammerhead: the head sweeps side to side while the tail holds its line.
+  game:{peak:.475,move:(s,o)=>{o.yaw=.16*sigWave(s,1.9);o.turn=-.42*o.yaw;}},
+  // Turtle: lifts its head and turns it toward you; the flippers ease back into a glide.
+  spotify:{peak:.9,move:(s,o,_side,toward)=>{const r=sigRise(s,.9);o.headLift=.3*r+.05*sigWave(s,3.1);
+    o.headYaw=THREE.MathUtils.clamp(toward,-.5,.5)*r;o.pitch=.035*r;o.hold=.55*r;}},
+  // Manatee: a slow, heavy bow and a lazy half-roll.
+  rag:{peak:.9,move:(s,o)=>{o.pitch=-.07*sigWave(s,3.6);o.roll=.06*sigWave(s,5.3);}},
+  // Manta: banks slowly toward you to show its wing, wingbeat softening into a glide.
+  gas:{peak:1.4,move:(s,o,side)=>{const r=sigRise(s,1.4);o.roll=side*(.3*r+.05*sigWave(s,5));o.amp=-.45*r;o.pitch=.03*sigWave(s,5);}},
+  // Jellyfish: a quick double pulse, rising a little on each.
+  kaggle:{peak:.21,move:(s,o)=>{const e=sigBump(s,2.4,.42)+sigBump(s,2.4,.42,.5);o.sx=-.07*e;o.sy=.06*e;o.y=.05*e;}},
+  // Sailfish: quick bill slashes in short bursts.
+  ds310project2:{peak:.875,move:(s,o)=>{const b=sigBump(s,2.8,1.4),w=sigWave(s,.7);o.yaw=.11*w*b;o.roll=.05*w*b;}},
+  // Sunfish: big, slow flaps of the tall fins, rolling against them.
+  lineup:{peak:.55,move:(s,o)=>{o.fin=.9*sigRise(s,.6);o.roll=.1*sigWave(s,2.2);}},
+  // Tuna: a short power flex of the tail, flank flashing toward you.
+  shotmake:{peak:.55,move:(s,o,side)=>{const b=sigBump(s,2.2,1.1);o.amp=.5*b;o.roll=side*.12*b;o.fin=.5*b;}},
+  // Squid: the fin ripple quickens and the body jets back a short way, then drifts forward again.
+  purchase:{peak:.3,move:(s,o)=>{const u=s%2.6,j=u<.3?lifeSmoother(0,.3,u):1-lifeSmoother(.3,2.5,u);o.finGain=1.3*sigRise(s,.5);o.x=.22*j;o.sx=-.05*sigBump(s,2.6,.5);}},
+  // Mahi-mahi: rolls its bright flank toward you in a quick flash.
+  allstar:{peak:.6,move:(s,o,side)=>{const b=sigBump(s,2.6,1.2);o.roll=side*.3*b;o.yaw=.06*sigWave(s,.5)*b;}},
+  // Octopus: the arms curl up and in and the mantle swells; the body lifts a little.
+  letterboxd:{peak:.8,move:(s,o)=>{const r=sigRise(s,.8);o.curl=r*(.8+.2*sigWave(s,2.6));o.y=.06*r;}},
+  // Lionfish: fans flare wide and the head tips down, in display.
+  skillissue:{peak:1.2,move:(s,o)=>{const r=sigRise(s,1.2);o.fin=1.2*sigRise(s,.8);o.pitch=-.12*r+.02*sigWave(s,3);o.yaw=.05*sigWave(s,4);}},
+  // Butterflyfish: tilts its flat, patterned side toward you, fins fluttering.
+  moneyball:{peak:1,move:(s,o,side)=>{o.roll=side*.28*sigRise(s,1)*(.85+.15*sigWave(s,3.2));o.fin=.8*sigRise(s,.5);}},
+  // Cowfish: little bouncing hops, fins buzzing.
+  archetypes:{peak:.45,move:(s,o)=>{o.y=.08*Math.sin(Math.PI*s/.9)**2;o.pitch=.06*sigWave(s,.9);o.fin=1*sigRise(s,.4);}},
+  // Napoleon wrasse: a slow, considering nod while it leans its flank toward you.
+  singapore:{peak:.6,move:(s,o,side)=>{o.pitch=.06*sigWave(s,2.4);o.roll=side*.08*sigRise(s,1.5);}},
+  // Triggerfish: head-down dips, as if picking at the reef.
+  nbawins:{peak:.5,move:(s,o)=>{const b=sigBump(s,2.4,1);o.pitch=-.18*b;o.roll=.08*b;o.y=-.04*b;}},
+  // Clownfish: quick wiggles in short bursts.
+  macropad:{peak:.4,move:(s,o)=>{const b=sigBump(s,1.6,.8);o.yaw=.14*sigWave(s,.32)*b;o.roll=.07*Math.cos(TAU*s/.32)*b;}},
+  // Pufferfish: keeps its puff (see animate) and turns slowly on the spot.
+  aisafety:{peak:1,move:(s,o)=>{o.yaw=.1*sigWave(s,4);o.y=.04*sigWave(s,2);}},
+  // Sardines: the school tightens and flashes together.
+  engineering:{peak:.8,move:(s,o)=>{o.tighten=.35*sigRise(s,.8);o.flash=.5*sigBump(s,3,.8);}},
+  // King crab: raises both claws and waves them a little.
+  kotc:{peak:.6,move:(s,o)=>{o.raise=sigRise(s,.6)*(.75+.12*sigWave(s,1.6));}},
+  // Golden seahorse: the tail curls in and it nods.
+  goldgamer:{peak:.8,move:(s,o)=>{o.grip=.75*sigRise(s,.8);o.nod=.09*sigWave(s,1.1)*sigBump(s,3.3,2.2);}},
+  // Submarine: the propeller spins up and the lamps blink twice.
+  submarine:{peak:.11,move:(s,o)=>{o.spin=1;o.blink=sigBump(s,1.8,.22)+sigBump(s,1.8,.22,.32);o.pitch=.02*sigWave(s,3);}},
 };
 
 export function buildAquarium(models:CreatureModels=new Map()){
@@ -2589,6 +2688,10 @@ export function buildAquarium(models:CreatureModels=new Map()){
       const puff=(node.userData.motion as {uniforms:MotionUniforms}|undefined)?.uniforms.reefPuff;
       if(puff){(c.puffs??=[]).push(puff);c.puffLevel=0;}
     });
+    if(BEHAVE){
+      c.u={};c.sig=0;c.sigClock=0;c.react=-1;c.side=1;c.viewYaw=0;c.spin=0;
+      b.root.traverse(node=>{const u=(node.userData.motion as {uniforms:MotionUniforms}|undefined)?.uniforms;if(u)for(const k in u)c.u![k]??=u[k];});
+    }
     creatures.push(c);
     hits.push({object:proxy,label,visual});
     (proxy.userData as {key:string}).key=key;
@@ -3178,8 +3281,158 @@ export function buildAquarium(models:CreatureModels=new Map()){
     c.visual.position.y=heave;
   };
   let hoverKey:string|null=null;
+  /** The hovered animal is only held (selected, card open or opening), not under the pointer: no signature loop. */
+  let hoverHeld=false;
   const keyOf=(hit:HitTarget|null)=>hit?((hit.object.userData as {key?:string}).key??null):null;
-  const setHovered=(hit:HitTarget|null)=>{hoverKey=keyOf(hit);};
+  const setHovered=(hit:HitTarget|null,held=false)=>{hoverKey=keyOf(hit);hoverHeld=held&&!!hit;};
+  const isKey=(c:Creature,key:string|null)=>key!==null&&(c.key===key||c.key.startsWith('engineering-')&&key.startsWith('engineering'));
+
+  // ---- round 4 behaviour layer (default motion): signature hover moves, selection reaction, shy drift
+  const pose=sigPose(),reactPose=sigPose(),local=new THREE.Vector3(),centroid=new THREE.Vector3(),turnBack=new THREE.Quaternion();
+  let propeller:THREE.Object3D|null|undefined,glowMaterial:THREE.MeshBasicMaterial|null|undefined,glowBase:THREE.Color|null=null,beamBlink:THREE.UniformNode<number>|null|undefined;
+  /** Adds the signature move (eased by `c.sig`) and the selection reaction to the visual group and motion uniforms.
+   * Runs after the routes, separation and shy drift, so the school centroid and the viewer side are this frame's. */
+  const behave=(c:Creature)=>{
+    const sig=SIGNATURES[c.key.startsWith('engineering-')?'engineering':c.key];
+    const level=smooth(0,1,c.sig!),reacting=c.react!>=0;
+    const v=c.visual;
+    if(!c.life){v.rotation.set(0,0,0,'YXZ');v.position.set(0,0,0);}
+    v.position.x=0;v.position.z=0;v.scale.setScalar(1);
+    if(!sig)return;
+    const o=pose;Object.assign(o,BLANK);
+    if(level||reacting){
+      // Viewer side (+1: on the body's +Z side) and the yaw that would face the viewer, eased so a flip is gentle.
+      local.subVectors(viewer,c.holder.position).applyQuaternion(turnBack.copy(c.holder.quaternion).invert());
+      c.side!+=((local.z>=0?1:-1)-c.side!)*.08;c.viewYaw=Math.atan2(-local.z,local.x);
+      const toward=Math.atan2(Math.sin(c.viewYaw-v.rotation.y),Math.cos(c.viewYaw-v.rotation.y));
+      if(level){sig.move(c.sigClock!,o,c.side!,toward);for(const k in o)(o as Record<string,number>)[k]*=level;}
+      if(reacting){
+        // Selection: one short beat of the signature move (its characteristic peak), plus a quick fin flare.
+        const bump=Math.sin(Math.PI*c.react!/REACT_TIME)**2;
+        Object.assign(reactPose,BLANK);sig.move(sig.peak,reactPose,c.side!,toward);
+        for(const k in reactPose)(o as Record<string,number>)[k]+=(reactPose as Record<string,number>)[k]*bump;
+        o.fin+=.8*bump;
+      }
+    }
+    // At rest every field is zero, so this also returns the uniforms to their rest values.
+    const r=c.radius,u=c.u!;
+    v.rotation.x+=o.roll;v.rotation.y+=o.yaw;v.rotation.z+=o.pitch;
+    v.position.x+=o.x*r;v.position.y+=o.y*r;v.position.z+=o.z*r;
+    if(o.sx||o.sy)v.scale.set(1+o.sx,1+o.sy,1+o.sx);
+    if(o.fin&&c.fins)for(const f of c.fins)f.u.value*=1+o.fin;
+    if(o.amp&&c.gait)for(const a of c.gait.amps)a.u.value*=1+o.amp;
+    if(o.turn&&c.gait)for(const t of c.gait.turns)t.value+=o.turn;
+    if(o.hold&&c.holds)for(const h of c.holds)h.value=Math.max(h.value,o.hold);
+    if(u.reefCurl)u.reefCurl.value=o.curl;
+    if(u.reefRaise)u.reefRaise.value=o.raise;
+    if(u.reefFinGain)u.reefFinGain.value=1+o.finGain;
+    if(u.reefHeadLift){u.reefHeadLift.value=o.headLift;u.reefHeadYaw.value=o.headYaw;}
+    if(u.reefNod){u.reefNod.value=o.nod;u.reefNodGain.value=1-level;}
+    if(u.reefGrip&&o.grip)u.reefGrip.value=Math.max(u.reefGrip.value,o.grip);
+    if(o.flash){
+      // A shared silver flash: the flank rolls to the light (with the school's turn) and brightens.
+      v.rotation.x+=(c.gait&&c.gait.turn<0?-1:1)*.3*o.flash;
+      for(const m of c.materials){m.emissive.r+=.15*o.flash;m.emissive.g+=.17*o.flash;m.emissive.b+=.19*o.flash;}
+    }
+    if(o.tighten&&c.key.startsWith('engineering-')){
+      // The school tightens: each fish slides a share of the way toward the school's centre (in its own frame).
+      centroid.set(0,0,0);let n=0;
+      for(const other of creatures)if(other.key.startsWith('engineering-')){centroid.add(other.holder.position);n++;}
+      local.copy(centroid.divideScalar(n)).sub(c.holder.position).multiplyScalar(o.tighten).applyQuaternion(turnBack);
+      v.position.add(local);
+    }
+    if(c.key==='submarine'){
+      propeller??=c.visual.getObjectByName('submarine-propeller')??null;if(propeller)propeller.rotation.x+=c.spin!;
+      blink(o.blink,c);
+    }
+  };
+  const BLANK=sigPose();
+  /** Submarine lamps: the porthole glow (and the night headlight, when it exists) brighten in a short blink. */
+  const blink=(k:number,c:Creature)=>{
+    if(glowMaterial===undefined){
+      glowMaterial=(c.visual.getObjectByName('submarine-porthole-glow') as THREE.Mesh|undefined)?.material as THREE.MeshBasicMaterial??null;
+      glowBase=glowMaterial?.color.clone()??null;
+    }
+    if(beamBlink===undefined||beamBlink===null)beamBlink=(scene.getObjectByName('submarine-headlight')?.userData.blink as THREE.UniformNode<number>|undefined)??null;
+    if(glowMaterial&&glowBase)glowMaterial.color.copy(glowBase).multiplyScalar(1+1.4*k);
+    if(beamBlink)beamBlink.value=1+1.6*k;
+  };
+  /** Advances the signature level / clock and the reaction clock. Frozen when time is still. */
+  const behaveClock=(c:Creature,moving:boolean,delta:number)=>{
+    const goal=isKey(c,hoverKey)&&!hoverHeld?1:0;
+    if(!moving){if(c.react!>=0)c.react=-1;return;}
+    c.sig=c.sig!+THREE.MathUtils.clamp(goal-c.sig!,-delta/SIG_TIME,delta/SIG_TIME);
+    c.sigClock=c.sig>0?c.sigClock!+delta:0;
+    if(c.react!>=0){c.react!+=delta;if(c.react!>=REACT_TIME)c.react=-1;}
+    if(c.key==='submarine'){
+      const rate=14*smooth(0,1,c.sig)+(c.react!>=0?10*Math.sin(Math.PI*c.react!/REACT_TIME)**2:0);
+      // An accumulated phase offset on top of the steady spin: it only ever runs forward, and simply holds at rest.
+      c.spin=(c.spin!+rate*delta)%TAU;
+    }
+  };
+  /** Selection reaction: the chosen animal (or the whole school) plays one short beat at the start of the glide. */
+  let pendingReact:string|null=null;
+  const react=(key:string|null)=>{pendingReact=key;};
+
+  /* Shy drift: when the free camera comes within a few units, an animal eases away from it (a spring-damped offset
+   * on top of its route, never downward, at most ~2.5 units) and eases back once the camera leaves. Off during glides
+   * and card views (`setShy(false)` freezes it), frozen when time is still. Far from the camera the offset is exactly
+   * zero, so the deterministic routes are untouched. */
+  let shyEnabled=true;
+  const SHY_OMEGA=2.4,shyGoal=new THREE.Vector3(),shyDir=new THREE.Vector3(),shyProbe=new THREE.Group(),shyRay=new THREE.Raycaster();
+  (shyRay as THREE.Raycaster&{firstHitOnly:boolean}).firstHitOnly=true;
+  const liftAt=(p:THREE.Vector3,radius:number)=>{shyProbe.position.copy(p);routeClearance!(shyProbe,radius);return shyProbe.position.y-p.y;};
+  const shyStep=(c:Creature,moving:boolean,delta:number)=>{
+    const st=c.shy??=(()=>{
+      const walker=!!c.holder.userData.walker,perch=c.key==='goldgamer';
+      return {o:new THREE.Vector3(),v:new THREE.Vector3(),max:walker?.45:perch?.6:THREE.MathUtils.clamp(1+c.radius*.5,1.5,2.5),up:walker?0:perch?.25:.45,active:false};
+    })();
+    const p=c.holder.position;
+    if(moving&&shyEnabled){
+      const reach=6+c.radius*.6,d=viewer.distanceTo(p);
+      shyGoal.set(0,0,0);
+      if(d<reach){
+        shyDir.subVectors(p,viewer);const flat=Math.hypot(shyDir.x,shyDir.z);
+        // Away from the camera across the water and a little upward; never down toward the sand and coral.
+        shyDir.set(flat>1e-3?shyDir.x/flat:1,0,flat>1e-3?shyDir.z/flat:0);shyDir.y=st.up;shyDir.normalize();
+        let k=st.max*smooth(reach,reach*.35,d);
+        if(c.key==='goldgamer')k*=1-(c.u?.reefGrip?.value??0);
+        shyGoal.copy(shyDir).multiplyScalar(k);
+      }
+      const home=shyGoal.lengthSq()===0;
+      if(!st.active&&home)return;
+      st.active=true;
+      // Critically damped spring toward the goal (smooth start and stop), bounded to the maximum offset.
+      const dt=Math.min(delta,.05);
+      st.v.addScaledVector(shyGoal.sub(st.o),SHY_OMEGA*SHY_OMEGA*dt).multiplyScalar(Math.max(0,1-2*SHY_OMEGA*dt));
+      st.o.addScaledVector(st.v,dt);
+      if(st.o.length()>st.max)st.o.setLength(st.max);
+      if(home&&st.o.lengthSq()<1e-6&&st.v.lengthSq()<1e-6){st.o.set(0,0,0);st.v.set(0,0,0);st.active=false;return;}
+    }
+    if(!st.active)return;
+    shyApply(c,st);
+  };
+  const shyOffset=new THREE.Vector3(),shyTarget=new THREE.Vector3();
+  /** Applies the drift without entering rock, coral, dressing or the hull: the clearance fields may only lift a swimmer
+   * by as much more as the drift asks for (walkers and the perched seahorse shrink the drift instead), and a ray along
+   * the drift (plus part of the body radius) must not meet any occluder. */
+  const shyApply=(c:Creature,st:NonNullable<Creature['shy']>)=>{
+    const p=c.holder.position,grounded=!!c.holder.userData.walker||!!c.holder.userData.selfClear;
+    shyOffset.copy(st.o);
+    for(let tries=0;tries<3&&shyOffset.lengthSq()>1e-8;tries++){
+      let extra=0;
+      if(routeClearance){
+        extra=liftAt(shyTarget.addVectors(p,shyOffset),c.radius)-liftAt(p,c.radius);
+        if(grounded&&extra>.005){shyOffset.multiplyScalar(.5);continue;}
+      }
+      const length=shyOffset.length();
+      shyRay.set(p,shyDir.copy(shyOffset).divideScalar(length));shyRay.near=0;shyRay.far=length+c.radius*.5;
+      const hit=shyRay.intersectObjects(occluders,false)[0];
+      if(hit){shyOffset.multiplyScalar(Math.max(0,hit.distance-c.radius*.5)/length*.9);continue;}
+      p.add(shyOffset);if(extra>0)p.y+=extra;
+      return;
+    }
+  };
   /** Optional per-frame lift that keeps bodies above the swapped-in reef rock. */
   let routeClearance:((holder:THREE.Group,radius:number,settled?:boolean)=>void)|null=null;
   let previousElapsed=0;
@@ -3213,6 +3466,7 @@ export function buildAquarium(models:CreatureModels=new Map()){
         for(const u of gait.turns)u.value=curve;
       }
       c.hover+=((c.key===hoverKey||c.key.startsWith('engineering-')&&hoverKey?.startsWith('engineering')?1:0)-c.hover)*response;
+      if(BEHAVE){if(pendingReact!==null&&moving&&isKey(c,pendingReact))c.react=0;behaveClock(c,moving,delta);}
       if(c.life)live(c,t,moving,turnResponse);
       // Pufferfish inflate over ~0.4 s while hovered or selected and deflate after; when time is still (pause,
       // calm water, reduced motion) the change is instant instead of animated.
@@ -3243,6 +3497,11 @@ export function buildAquarium(models:CreatureModels=new Map()){
       small.holder.position.add(separation);
       // `settled`: the body already had its soft lift this frame; only a push below the floor is corrected.
       if(routeClearance)routeClearance(small.holder,small.radius,true);
+    }
+    if(BEHAVE){
+      pendingReact=null;
+      for(const c of creatures)shyStep(c,moving,delta);
+      for(const c of creatures)behave(c);
     }
     if(motionTrace)for(const c of creatures)motionTrace.get(c.key)!.final=c.holder.position.toArray();
     for(const s of swayers){s.g.rotation.z=s.amp*Math.sin(t*.9+s.ph);s.g.rotation.x=s.amp*.7*Math.cos(t*.7+s.ph*1.3);}
@@ -3295,6 +3554,10 @@ export function buildAquarium(models:CreatureModels=new Map()){
     return {geometries:geometries.size,materials:materials.size,textures:textures.size};
   };
   return {scene,hits,occluders,setHovered,animate,getCreaturePosition,getCreatureBounds,getCreatureDiagnostics,
+    /** Selection reaction for a project key (or 'submarine'); a no-op in classic motion. */
+    react,
+    /** Shy drift on (free camera) or frozen (glides, card views). */
+    setShy:(on:boolean)=>{shyEnabled=on;},
     setQuality:(value:'low'|'medium'|'high')=>{quality=value;},
     traceMotion:(on:boolean)=>{motionTrace=on?(motionTrace??new Map()):null;return motionTrace;},
     setRouteClearance:(fn:((holder:THREE.Group,radius:number,settled?:boolean)=>void)|null)=>{routeClearance=fn;},
